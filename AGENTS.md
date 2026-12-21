@@ -30,7 +30,7 @@ API for a US carpooling app. The app is a separate repository at `../karpool`.
 ## Product rules
 
 - Riders pay drivers directly. **Karpool never charges, holds or pays out seat fares.** Ignore app text that says otherwise.
-- Karpool charges only for Prime. Riders **and** drivers need access to post, request and accept. Check it with `prime.access()`, never by asking a payment provider. A refusal is 402. No free rides or trials: employees get Prime with a company code.
+- Karpool charges only for Prime. Riders **and** drivers need access to post, request and accept. Check it with `prime.access()`, never by asking a payment provider. A refusal is 402. No free rides, trials or voucher codes for now.
 - Pool types: `car` and `bike` (motorcycle). No taxi. A bike ride needs a verified work email for both people.
 - A ride with a confirmed co-rider cannot be changed, only cancelled.
 - A driver never gets a rider's start, end or route. Pickup and drop are worked out on `open_line`, never on the full line, or a driver's home leaks. A rider never gets the driver's exact start or end, even after acceptance.
@@ -112,14 +112,14 @@ test/                   helpers and tests that cross modules
 
 ## Tests
 
-- Test real behaviour against PostgreSQL in Docker. Replace only outside services.
+- Test real behaviour against PostgreSQL with PostGIS (the `karpool_test` database on Neon; a container in CI). Never point tests at development data. Replace only outside services.
 - Every endpoint: success, invalid input, not signed in, and someone else's data.
 - Seats, payments, codes and jobs: also repeated and simultaneous calls.
 - A bug fix starts with a test that fails.
 
 ## Commands
 
-Added in Phase 0. The planned names are `dev`, `build`, `lint`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:seed`, `openapi`, `contract:check`, `job`, `demo`, `prime:grant` and `company:code`. Some arrive in later phases.
+Added in Phase 0. The planned names are `dev`, `build`, `lint`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:seed`, `openapi`, `contract:check`, `job`, `demo` and `prime:grant`. Some arrive in later phases.
 
 ## Before saying a task is done
 

@@ -30,7 +30,7 @@ Expo app ──HTTPS──> Express 5 ──> module service ──> Drizzle ─
 | `safety` | Blocks, reports |
 | `notifications` | Notifications, push tokens |
 | `chat` | Conversations, messages, sockets |
-| `prime` | Plans, access, entitlements, company codes |
+| `prime` | Plans, access, entitlements |
 | `payments` | Checkout, payments, webhooks |
 | `referrals` | Codes, rewards |
 | `uploads` | Photos |
@@ -75,8 +75,6 @@ All ids are UUIDs. All tables have `created_at`; changing ones have `updated_at`
 | `ratings` | `request_id` + `rater_id` (unique), `rated_id`, `stars` (null: did not ride) | 6 |
 | `conversations`, `conversation_members`, `messages` | Unique pair of users; `last_read_at`; `client_id` | 7 |
 | `payments`, `referral_codes`, `referrals`, `referral_rewards` | See section 7 | 8 |
-| `company_codes` | `code` (unique), `company_id`, `weeks`, `max_people`, `expires_at`, `needs_work_email`, `disabled_at` | 8 |
-| `company_code_uses` | `code_id` + `phone_hash` (unique), `user_id`, `status` (waiting, used) | 8 |
 | `uploads` | `user_id`, `key`, `kind`, `status` | 9 |
 | `payment_customers`, `webhook_events` | Stripe ids; `event_id` (unique) | 11 |
 | `push_tokens` | Expo token per device | 13 |
@@ -134,7 +132,7 @@ Three questions are kept apart:
 | Question | Answered by |
 |---|---|
 | May this person post, request and accept? | `prime.access(userId)` → `{ allowed, note }` |
-| Do they have Prime? | `entitlements` (`user_id`, `starts_at`, `ends_at`, `source`: purchase, company, referral, support) |
+| Do they have Prime? | `entitlements` (`user_id`, `starts_at`, `ends_at`, `source`: purchase, referral, support) |
 | How was it paid? | `payments`, with a `provider` column |
 
 `access()` allows anyone with Prime, however they got it. Riders and drivers follow the same rule. There are no free rides or trials. Every refusal is **402**, which makes the app offer Prime.
@@ -142,14 +140,6 @@ Three questions are kept apart:
 - **Checked when** posting a ride, sending a request, accepting one, and posting commute rides. Not checked again for the sender when the other person accepts.
 - **Buying again** adds the new weeks after the current end date.
 - Nothing outside `payments` knows the payment provider. Another way to sell Prime on iPhone would change only that module.
-
-**Company codes.** Karpool sells to companies, and their employees enter a code. One endpoint, `POST /referrals/redeem`, accepts both friends' invite codes and company codes, because the app has one code box.
-
-- The code box is on the first onboarding step, before the work email. So a code that needs a work email is **held**, and Prime starts when the person verifies an email at that company. The reply says which happened.
-- One use for each person. A hash of the phone number is kept, so deleting the account does not give a second use.
-- Checking the limit and using the code happen in one transaction, so a code for 50 people never serves 51.
-- Codes are hard to guess, and wrong attempts are limited.
-- Codes are made with a script. Payment by the company is outside the app.
 
 **Purchase flow.** `POST /subscriptions/checkout` returns a web address, and the app opens it in the browser. The payment provider tells the server when it is paid, and only then does Prime start. Meanwhile the app asks `GET /subscriptions/me` every 5 seconds and finishes when `endsAt` changes. The local provider uses a page on the server in the same way, so the app needs no special case.
 
@@ -193,7 +183,7 @@ Jobs must be safe to run twice.
 - The road line is fetched once per direction and reused. If the map service fails, the job tries again later and never invents a line.
 - Unused ones are deleted when they expire, so they do not fill "Rides that didn't happen".
 
-**Neon.** pg-boss polls the database, which stops Neon's free plan from sleeping: 100 compute hours a month at the smallest size (0.25) is about 400 hours, or 17 days of non-stop use. This starts to matter in Phase 10. pg-boss and migrations use Neon's direct connection; the API uses the pooled one.
+**Neon.** pg-boss polls the database, which stops Neon's free plan from sleeping: 100 compute hours a month at the smallest size (0.25) is about 400 hours, or 17 days of non-stop use. Development uses Neon too, so stop the server when you are not working on it. pg-boss and migrations use Neon's direct connection; the API uses the pooled one.
 
 ## 10. Chat
 

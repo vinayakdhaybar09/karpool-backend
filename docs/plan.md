@@ -4,7 +4,7 @@
 
 | # | Phase | Needs an account? | Status |
 |---|---|---|---|
-| 0 | [Foundation](#phase-0-foundation) | No (Docker only) | Not started |
+| 0 | [Foundation](#phase-0-foundation) | Yes: Neon (free) | Not started |
 | 1 | [Sign-in and sessions](#phase-1-sign-in-and-sessions) | No | Not started |
 | 2 | [Profile, commute and work email](#phase-2-profile-commute-and-work-email) | No | Not started |
 | 3 | [Places, routes, rides and access](#phase-3-places-routes-rides-and-access) | No (your existing OpenRouteService key is optional) | Not started |
@@ -12,7 +12,7 @@
 | 5 | [Requests, seats and notifications](#phase-5-requests-seats-and-notifications) | No | Not started |
 | 6 | [Ride day: start, end, ratings and daily rides](#phase-6-ride-day) | No | Not started |
 | 7 | [Chat](#phase-7-chat) | No | Not started |
-| 8 | [Prime: company codes, test payments and referrals](#phase-8-prime-codes-and-referrals) | No | Not started |
+| 8 | [Buying Prime and referrals, with test payments](#phase-8-buying-prime-and-referrals) | No | Not started |
 | 9 | [Photos on local storage](#phase-9-photos-on-local-storage) | No | Not started |
 | 10 | [Cloud: Neon, Render, S3, Sentry](#phase-10-cloud) | Yes: free, except AWS (card) and paid Render | Not started |
 | 11 | [Stripe for Prime](#phase-11-stripe-for-prime) | Yes: free in test mode | Not started |
@@ -27,7 +27,7 @@ Background: [what the app does](frontend-analysis.md), [design](architecture.md)
 ## What changed from the first plan
 
 - **Almost no app work.** The screens for requests, the ride page, ratings and deletion exist. Phases mostly connect them.
-- **Access moves forward to Phase 3.** Posting, requesting and accepting now need Prime, so the server must answer "may this person?" before the first ride. Buying Prime and company codes come in Phase 8. Until then a script grants it.
+- **Access moves forward to Phase 3.** Posting, requesting and accepting now need Prime, so the server must answer "may this person?" before the first ride. Buying Prime stays in Phase 8. Until then a script grants it.
 - **Phase 6 is larger.** It now has starting and ending a ride, and automatic rides for a week ahead.
 - **Two parts are gone:** the Google Places phase and Google sign-in.
 - **One switch.** The app goes to the server for everything or nothing (see below). The first plan had a list of finished endpoints inside the app.
@@ -65,11 +65,10 @@ The mock has a developer menu that plays the other person. The server gets the s
 
 | Blocked by | Phase | Local replacement |
 |---|---|---|
-| Docker not installed | 0 | None as good. A separate Neon database can stand in for development, but not for tests |
 | Twilio | 1 | The code is printed in the server log |
 | Resend | 2 | The email is printed in the server log |
 | OpenRouteService | 3 | Saved road lines for the sample trips, and a fixed place list |
-| Buying Prime, or a company code | 3 | `npm run prime:grant` |
+| Buying Prime | 3 | `npm run prime:grant` |
 | Push | 5 | The in-app notification list |
 | Stripe | 8 | A test payment page on the server |
 | S3 | 9 | Files on disk |
@@ -81,7 +80,8 @@ The mock has a developer menu that plays the other person. The server gets the s
 **Goal.** An empty but complete service: it starts, connects to PostgreSQL with PostGIS, reports its health, and has tests and CI.
 
 **Prerequisites**
-- Docker Desktop installed and running. **It is not installed today.**
+- A Neon project with PostgreSQL 17 in a US region. In `.env`: `DATABASE_URL` (the pooled link) and `DATABASE_DIRECT_URL` (the same link with connection pooling off).
+- Tests use a second database, `karpool_test`, in the same project (`TEST_DATABASE_URL`). Phase 0 creates it. Docker is not needed on this Mac.
 - An empty private GitHub repository, `karpool-backend`. Needed only for CI.
 - Node 24. Already installed.
 
@@ -92,13 +92,13 @@ The mock has a developer menu that plays the other person. The server gets the s
 **App changes.** None.
 
 **How to test**
-1. `docker compose up -d`, then `npm run db:migrate` and `npm run dev`.
+1. `npm run db:migrate`, then `npm run dev`.
 2. Open `http://localhost:4000/ready`.
 3. `npm test`.
 
 **Done when**
 - A new clone starts with only the README commands.
-- Stopping the database makes `/ready` fail and `/health` still pass.
+- With a database address that does not answer, `/ready` fails and `/health` still passes.
 - Unknown paths and errors return `{ status, message }`.
 - CI passes on GitHub.
 
@@ -108,12 +108,15 @@ The mock has a developer menu that plays the other person. The server gets the s
 Start Phase 0 (Foundation) of the Karpool backend, in karpool-backend/.
 
 Read AGENTS.md, docs/architecture.md, docs/decisions.md and Phase 0 in docs/plan.md first.
-Check that Docker is running and Node is 24. If not, stop and tell me what to install.
+Check that Node is 24, that .env has DATABASE_URL and DATABASE_DIRECT_URL, and that the database is
+PostgreSQL 17 with PostGIS available. If not, stop and tell me what is missing. Never print a link.
+The database is on Neon; Docker is not installed on this Mac.
 
 Build only:
 - package.json, strict TypeScript, ESLint and Prettier matching ../karpool/.prettierrc, Vitest.
   Use the same TypeScript major version as the app unless all the tools support a newer one.
-- docker-compose.yml with imresamu/postgis:17-3.5, one database for development and one for tests.
+- A karpool_test database on the same Neon project, and TEST_DATABASE_URL in .env. Tests stop if it is
+  missing or points at the development database. Add the names, without values, to .env.example.
 - src/config.ts: environment variables validated with zod; the server stops with a clear message if one
   is missing or wrong.
 - An Express 5 app made by a function (so tests need no port), and src/server.ts that starts it and shuts
@@ -129,7 +132,8 @@ Build only:
   has a different request or response shape.
 - "Not built yet" answers, made from that contract file: operations that return a list answer [], all others
   answer 501 with "This part is not built yet." Refuse to start in production while any are left.
-- A production Dockerfile, and a GitHub Actions workflow that runs lint, typecheck, tests and the build.
+- A production Dockerfile, and a GitHub Actions workflow that runs lint, typecheck, tests (against a PostGIS service container, not
+  Neon) and the build, and builds the image.
 
 Do not add tables or features. Test health, readiness with the database down, unknown paths, bad JSON and
 bad configuration. Update README.md with exact commands. Do not commit or push until I say so.
@@ -332,7 +336,7 @@ Backend:
 - Repeat the app's rules on the server: price range from pricing.ts, seat limits, the 15-minute grace period, 200 m
   between start and end, a vehicle of the right type for an offer, a verified work email for bikes. A seat request
   has 1 seat and no price.
-- access(userId) as in architecture.md: Prime, however it was given, and nothing else. No trials or free rides.
+- access(userId) as in architecture.md: Prime, however it was given, and nothing else. No trials, free rides or voucher codes.
   Refusals are 402.
 - npm run prime:grant, which gives Prime to a phone number. It writes an entitlement with source "support".
 - People can see and change only their own rides. Cancelling stores "cancelled"; it does not delete.
@@ -609,13 +613,13 @@ commit until I say so. Finish with test steps and wait.
 
 ---
 
-## Phase 8: Prime, codes and referrals
+## Phase 8: Buying Prime and referrals
 
-**Goal.** Every way to get Prime: a company code, a purchase with pretend money, and referral rewards.
+**Goal.** The full Prime flow, with pretend money: quote, checkout in the browser, history and referral rewards.
 
-**Prerequisites.** Phase 6, because starting Prime posts daily rides. Answer **Q15** (how company codes work). No accounts.
+**Prerequisites.** Phase 6, because starting Prime posts daily rides. No accounts.
 
-**Database.** `company_codes`, `company_code_uses`, `payments`, `referral_codes`, `referrals`, `referral_rewards`.
+**Database.** `payments`, `referral_codes`, `referrals`, `referral_rewards`.
 
 **Endpoints**
 
@@ -625,37 +629,31 @@ commit until I say so. Finish with test steps and wait.
 | `POST /subscriptions/checkout` | Returns a payment page on the server |
 | `GET /checkout/done` | **New.** A web page that says to go back to the app |
 | `GET /transactions` | **New** (K8) |
-| `GET /referrals/me` | |
-| `POST /referrals/redeem` | Friends' invite codes **and** company codes (K12) |
+| `GET /referrals/me`, `POST /referrals/redeem` | |
 
 **App changes**
 - Show "Added at checkout" when there is no tax yet, and "before tax" beside the total (K9).
-- Show real purchases, company weeks and free weeks in Transactions (K8).
-- The onboarding box says it takes an invite **or company** code, and the Prime screen gets a code box for people who already signed up (K12). **You approve the layout first.**
+- Show real purchases and free weeks in Transactions (K8).
 
 **How to test**
 1. Buy Prime: the browser opens a test page. Press Pay and go back to the app: "You are on Prime", and a driver's daily rides appear.
 2. Buy again: the end date moves later.
 3. Press Decline: nothing is granted, and you can try again.
 4. Sign up a second user with your code and buy Prime: you earn a free week.
-5. Make a company code with `npm run company:code`. Enter it in onboarding, then verify a work email at that company: Prime starts, with no payment. Try it with another company's email: it does not.
 
 **Done when**
 - The same payment reported twice grants Prime once.
-- A company code never serves more people than its limit, even when many use it at once, and never twice for one person.
 - Prime never starts because the app says so.
 - No code outside the payments module mentions a payment provider.
 
 **Prompt**
 
 ```text
-Start Phase 8 (Prime, codes and referrals, with test payments) of the Karpool backend.
+Start Phase 8 (Buying Prime and referrals, with test payments) of the Karpool backend.
 
-Read AGENTS.md, docs/architecture.md section 7, docs/decisions.md Q15, docs/frontend-analysis.md sections 4 and 5, and
+Read AGENTS.md, docs/architecture.md section 7, docs/frontend-analysis.md sections 4 and 5, and
 Phase 8 in docs/plan.md. In the app read src/features/{payments,prime,invite}, NameScreen.tsx, TransactionsScreen.tsx and the
 quote, checkout and referral parts of the mock.
-
-Before any code: ask me Q15 if it is open, and show me a simple layout for the code box on the Prime screen. Wait.
 
 Backend:
 - Module payments (payments, PaymentProvider) and module referrals. Prime stays in the module from Phase 3.
@@ -666,9 +664,6 @@ Backend:
 - New time starts when the current time ends. Payment and entitlement are saved together. Starting a new checkout
   makes the person's earlier unpaid one unusable.
 - When Prime starts, in any way, post the person's commute rides as in Phase 6.
-- Company codes as in architecture.md section 7. A code that needs a work email is held until the person verifies one at
-  that company, in onboarding or later. Limit wrong attempts.
-- npm run company:code makes, lists and turns off codes. It is allowed in production.
 - Referrals: a unique code per user, one referrer per user, no self-referral, counted on the friend's first purchase,
   each milestone rewarded once with the weeks in the mock. Redeeming the same code again answers valid: true.
   A code cannot be redeemed after a first purchase.
@@ -676,8 +671,7 @@ Backend:
 
 App (../karpool), only what Phase 8 lists. Update the contract and mock together.
 
-Test company codes: held, used, expired, full, turned off, wrong company, many people at once, and the same person after
-deleting the account. Test repeated and late payment reports, declines, extending, milestones and expiry with a fixed clock. Do not commit
+Test repeated and late payment reports, declines, extending, milestones and expiry with a fixed clock. Do not commit
 until I say so. Finish with test steps and wait.
 ```
 
@@ -748,7 +742,7 @@ Finish with test steps and wait.
 
 **Prerequisites.** Accounts: GitHub (repository pushed), **Neon** (PostgreSQL 17, US), **Render**, **AWS** (card), **Sentry**. See [accounts.md](accounts.md).
 
-**Database.** The same migrations, on Neon. No new tables.
+**Database.** The same migrations, on a Neon production database, separate from development and tests. No new tables.
 
 **Endpoints.** None new.
 

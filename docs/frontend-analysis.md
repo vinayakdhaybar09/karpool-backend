@@ -12,7 +12,7 @@ Paths are inside the app repository, `../karpool`.
 - **Checked:** type checks, lint and all 25 app tests pass. **Not checked:** the gap document says nobody had run this version on a phone, and neither have I, so no screen is confirmed by eye.
 - **Not merged:** the work is on `frontend-gaps`, 6 commits ahead of `main`.
 
-What the backend still needs from the app is small: 12 contract additions (section 4) and a few text and logic fixes (section 6). None needs a new screen; one adds a code box to the Prime screen.
+What the backend still needs from the app is small: 11 contract additions (section 4) and a few text and logic fixes (section 6). None needs a new screen.
 
 ## 2. What changed since the first analysis
 
@@ -68,7 +68,6 @@ Everything here adds to the contract. Nothing is removed, so the mock keeps work
 | K9 | `tax` in a quote may be `null`, shown as "Added at checkout" | Sales tax depends on an address the app never asks for. Stripe asks for it on its page | 8 |
 | K10 | `photoUrl` on matches, chats and the confirmed driver's vehicle | Photos can be uploaded, but only the profile page can show one. The vehicle photo says "Riders spot you faster at pickup", and riders never get it | 9 |
 | K11 | `POST /push-tokens`, `DELETE /push-tokens/{id}` | Push | 13 |
-| K12 | `POST /referrals/redeem` also accepts a company code, and its reply can say what happened (`kind`, `weeks`, `needsWorkEmail`) | Employees get Prime with a code. Today the box is only in onboarding, so existing users need one on the Prime screen | 8 |
 
 ## 5. Rules the server must hold
 

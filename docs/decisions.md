@@ -9,6 +9,7 @@ Read this before proposing a change of direction. Add a row when something is de
 | 2026-12-15 | US market first | Owner |
 | 2026-12-16 | TypeScript, Express 5, Drizzle, PostgreSQL with PostGIS, pg-boss; one service, no microservices | Owner |
 | 2026-12-16 | Neon hosts the database | Owner |
+| 2026-12-22 | Neon from Phase 0, for development and tests; no Docker on the Mac. Go back to this if Neon costs too much time or too many tokens | Owner |
 | 2026-12-16 | The backend is its own repository, not a monorepo | Owner |
 | 2026-12-16 | Riders pay drivers directly. Karpool charges only for Prime. No Stripe Connect or payouts | Owner |
 | 2026-12-16 | Prime status is separate from the payment provider | Owner |
@@ -27,7 +28,7 @@ Read this before proposing a change of direction. Add a row when something is de
 | 2026-12-21 | A phone number is shared only after acceptance, and only if the person turned sharing on | Owner |
 | 2026-12-22 | Daily commute rides are posted automatically for **riders and drivers**, on the days they chose, when the switch is on (Q11) | Owner |
 | 2026-12-22 | A rider never sees the driver's exact start or end, even after acceptance. They see the pickup point (Q12) | Owner |
-| 2026-12-22 | New people get nothing free by default. Karpool sells to **companies**, and their employees enter a code to get Prime (Q13) | Owner |
+| 2026-12-22 | New people get nothing free. Prime is a subscription they buy. Offers are thought about later (Q13) | Owner |
 | 2026-12-22 | Refunds and handling reports come later (Q14, Q9) | Owner |
 
 ## Assumptions
@@ -36,9 +37,9 @@ Used in the plan unless you say otherwise.
 
 | # | Assumption | Reason |
 |---|---|---|
-| A1 | Docker PostgreSQL for development and tests; Neon from Phase 10 | Tests wipe data, and pg-boss would use up Neon's free hours. Neon can be used earlier through `DATABASE_URL` |
-| A2 | PostgreSQL 17 in both places | Local and cloud must match. **Choose 17 when creating the Neon project** |
-| A3 | Docker image `imresamu/postgis:17-3.5` | The official `postgis/postgis` image has no build for Apple Silicon, which this Mac uses |
+| A1 | Development and tests use two separate Neon databases | Tests wipe data. Stop the server when not working, to save free hours |
+| A2 | PostgreSQL 17 on Neon and in CI | They must match |
+| A3 | CI tests against a `postgis/postgis:17-3.5` service container | It runs on GitHub, needs no Neon password, and uses no free hours |
 | A4 | Contract changes add fields and do not remove them, and the mock keeps working | The app always runs without a server |
 | A5 | A phase may edit the app repository, only for the changes listed in that phase | Each phase ends connected to the app |
 | A6 | Ages under 18 are refused when a birth date is given | The app already does this. The field is optional |
@@ -51,11 +52,7 @@ Used in the plan unless you say otherwise.
 
 ## Open questions
 
-Only one is left, and it does not block Phases 0 to 7.
-
-| # | Question | Needed before | Suggestion |
-|---|---|---|---|
-| Q15 | **How do company codes work?** One code for the whole company or one for each employee; how many weeks; and whether a work email is required | 8 | One code for each company, with a number of weeks, a maximum number of people and an end date. The person must verify a work email at that company before Prime starts, so a leaked code is useless to others. How the company pays Karpool stays outside the app |
+None. Every phase asks about its own details before it starts.
 
 ## Later
 
@@ -65,8 +62,8 @@ Wanted, but not planned now. No phase builds these.
 |---|---|
 | Refunds (Q14) | Until it is built, a refund made in Stripe does not end Prime |
 | Handling reports (Q9) | The app's report form works and reports are saved. Nobody is alerted, and there is no tool to read them or suspend someone. Decide before the app is public, because stores expect action on reports |
-| Free trial or free rides | Replaced by company codes. The contract's `access` field allows adding them without an app update |
-| Company dashboard | Codes are made with a script at first |
+| Offers, vouchers and company codes | An idea, not designed: sell to companies, and their employees enter a code to get Prime. The app already has a code box in onboarding, and `entitlements` can hold Prime from any source, so nothing built now stands in the way |
+| Free trial or free rides | The contract's `access` field allows adding them without an app update |
 
 ### Q7: Prime on iPhone
 
