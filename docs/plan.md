@@ -1,11 +1,11 @@
 # Backend plan
 
-**Status: Phase 0 built, waiting for your check.** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
+**Status: Phase 1 done.** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
 
 | # | Phase | Needs an account? | Status |
 |---|---|---|---|
-| 0 | [Foundation](#phase-0-foundation) | Yes: Neon (free) | Built, waiting for your check |
-| 1 | [Sign-in and sessions](#phase-1-sign-in-and-sessions) | No | Not started |
+| 0 | [Foundation](#phase-0-foundation) | Yes: Neon (free) | Done |
+| 1 | [Sign-in and sessions](#phase-1-sign-in-and-sessions) | No | Done |
 | 2 | [Profile, commute and work email](#phase-2-profile-commute-and-work-email) | No | Not started |
 | 3 | [Places, routes, rides and access](#phase-3-places-routes-rides-and-access) | No (your existing OpenRouteService key is optional) | Not started |
 | 4 | [Matching and safety](#phase-4-matching-and-safety) | No | Not started |
@@ -758,6 +758,8 @@ Finish with test steps and wait.
 - A merge to `main` deploys after CI passes, with migrations run first.
 - A failed deploy leaves the old version running.
 - Neon compute use has been measured for a few days, and the plan chosen from that.
+
+**Note.** Behind Render's proxy, Express must be told to trust it, or the per-address sign-in limits count everyone as one address. The code is printed only in development, so staging needs `DEV_OTP_CODE` until Phase 12.
 
 **Note.** Until Phase 12 there is no real SMS, so the hosted server is a private test environment. The log-only providers are refused in production, so it runs as `staging`, for listed test numbers only.
 

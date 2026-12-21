@@ -7,12 +7,12 @@ type Direction = 'request' | 'response';
  * Lists where a built operation no longer fits the app. The server may add optional request
  * fields and extra response fields; it may not drop, retype or newly require anything.
  */
-export function contractDifferences(app: Contract, server: ApiDocument): string[] {
+export function contractDifferences(app: Contract, server: ApiDocument) {
   const serverDoc = server as unknown as Contract;
   const built = new Map(
     operationsOf(serverDoc).map((o) => [operationKey(o.method, o.path), o.operation]),
   );
-  return operationsOf(app).flatMap(({ method, path, operation }) => {
+  const found = operationsOf(app).flatMap(({ method, path, operation }) => {
     const mine = built.get(operationKey(method, path));
     if (!mine) return [];
     const name = `${method.toUpperCase()} ${path}`;
@@ -22,7 +22,14 @@ export function contractDifferences(app: Contract, server: ApiDocument): string[
       ...parameterDifferences(operation, mine, name),
     ];
   });
+  // An optional reply field may arrive in a later phase. It is listed, but breaks nothing.
+  return {
+    breaking: found.filter((line) => !line.endsWith(NOT_SENT)),
+    notSent: found.filter((line) => line.endsWith(NOT_SENT)),
+  };
 }
+
+const NOT_SENT = ': is not sent yet';
 
 const body = (o: Operation) => o.requestBody?.content?.['application/json']?.schema;
 
@@ -128,7 +135,8 @@ function compareOne(
   for (const [field, schema] of Object.entries(appFields)) {
     const mine = serverFields[field];
     if (!mine) {
-      out.push(`${at}.${field}: is missing`);
+      const optional = direction === 'response' && !app.required?.includes(field);
+      out.push(`${at}.${field}${optional ? NOT_SENT : ': is missing'}`);
       continue;
     }
     out.push(...compare(schema, mine, direction, appDoc, serverDoc, `${at}.${field}`));

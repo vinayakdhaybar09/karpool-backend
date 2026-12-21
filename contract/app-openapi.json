@@ -153,7 +153,7 @@
           "Auth"
         ],
         "summary": "Check the SMS code and sign in",
-        "description": "The token is stored on the phone in secure storage. 400 with a message when the code is wrong. 401 anywhere means the session is over.",
+        "description": "Both tokens are stored on the phone in secure storage. 400 with a message when the code is wrong.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -190,11 +190,98 @@
                   "type": "object",
                   "properties": {
                     "token": {
+                      "type": "string",
+                      "description": "Sent as a bearer token; lasts 15 minutes"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Gets the next pair; lasts 60 days"
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "refreshToken"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "number"
+                    },
+                    "message": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "token"
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Exchange the refresh token for a new pair",
+        "description": "The app calls this once when a request answers 401, then repeats the request. 401 here means the session is over.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "refreshToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "description": "Sent as a bearer token; lasts 15 minutes"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Gets the next pair; lasts 60 days"
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "refreshToken"
                   ]
                 }
               }

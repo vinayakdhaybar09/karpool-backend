@@ -11,11 +11,224 @@
           "message": { "type": "string" }
         },
         "required": ["status", "message"]
+      },
+      "Tokens": {
+        "type": "object",
+        "properties": {
+          "token": { "type": "string" },
+          "refreshToken": { "type": "string" }
+        },
+        "required": ["token", "refreshToken"]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "firstName": { "type": "string" },
+          "lastName": { "type": "string" },
+          "phone": { "type": "string" },
+          "workEmailVerified": { "type": "boolean" },
+          "gender": {
+            "type": "string",
+            "enum": ["female", "male", "non-binary", "undisclosed"]
+          },
+          "commuteRole": { "type": "string", "enum": ["driver", "rider"] },
+          "joinedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "phone",
+          "workEmailVerified"
+        ]
       }
     },
     "parameters": {}
   },
   "paths": {
+    "/app/config": {
+      "get": {
+        "tags": ["App"],
+        "summary": "The oldest app version still supported",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "minVersion": { "type": "string" } },
+                  "required": ["minVersion"]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/otp/send": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Send a 4-digit code",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+1[2-9]\\d{2}[2-9]\\d{6}$"
+                  }
+                },
+                "required": ["phone"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "resendInSeconds": { "type": "number" } },
+                  "required": ["resendInSeconds"]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/otp/verify": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Check the code and sign in",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+1[2-9]\\d{2}[2-9]\\d{6}$"
+                  },
+                  "code": { "type": "string", "pattern": "^\\d{4}$" }
+                },
+                "required": ["phone", "code"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Tokens" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Exchange a refresh token for a new pair",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": ["refreshToken"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Tokens" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-out": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "End this session",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": ["Server"],
@@ -58,6 +271,31 @@
             }
           },
           "503": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": ["Profile"],
+        "summary": "The signed-in user",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "default": {
             "description": "Error. The app shows `message` to the user as it is.",
             "content": {
               "application/json": {

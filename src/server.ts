@@ -11,7 +11,9 @@ function start() {
   const database = createDatabase(config.DATABASE_URL, (error) => {
     logger.warn({ errorName: error.name }, 'A database connection dropped');
   });
-  const server = createServer(createApp({ config, logger, pingDatabase: database.ping }));
+  const server = createServer(
+    createApp({ config, logger, db: database.orm, pingDatabase: database.ping }),
+  );
 
   server.on('error', (error: NodeJS.ErrnoException) => {
     logger.fatal({ errorCode: error.code }, `Could not listen on port ${config.PORT}`);

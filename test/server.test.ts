@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../src/db/client.ts';
 import { createLogger } from '../src/http/logging.ts';
 import { testDatabaseUrl } from './database-url.ts';
-import { serve } from './helpers.ts';
+import { serve, testConfig } from './helpers.ts';
 
 let api: Awaited<ReturnType<typeof serve>>;
 beforeAll(async () => {
@@ -95,7 +95,7 @@ describe('documents', () => {
 
   it('shows /docs only in development', async () => {
     expect((await api.request('/docs/')).status).toBe(404);
-    const dev = await serve({ config: { NODE_ENV: 'development' } });
+    const dev = await serve({ config: { ...testConfig, NODE_ENV: 'development' } });
     try {
       expect((await dev.request('/docs/')).status).toBe(200);
     } finally {

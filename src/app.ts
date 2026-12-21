@@ -3,26 +3,47 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import swaggerUi from 'swagger-ui-express';
 import type { Config } from './config.ts';
+import type { Orm } from './db/client.ts';
 import { errorHandler, notFound } from './http/errors.ts';
 import { requestLogger } from './http/logging.ts';
 import { buildDocument } from './http/openapi.ts';
+import { createRateLimiter } from './http/rate-limit.ts';
+import { appConfigRoutes } from './modules/app/routes.ts';
+import { createSessionRepository } from './modules/auth/repository.ts';
+import { createRequireAuth } from './modules/auth/require-auth.ts';
+import { authRoutes } from './modules/auth/routes.ts';
+import { createAuthService } from './modules/auth/service.ts';
+import { createTokens } from './modules/auth/tokens.ts';
 import { missingOperations, readAppContract } from './modules/contract/contract.ts';
 import { notBuiltRoutes } from './modules/contract/not-built.ts';
 import { healthRoutes } from './modules/health/routes.ts';
+import { userRoutes } from './modules/users/routes.ts';
+import { createUserService } from './modules/users/service.ts';
+import type { SmsVerifier } from './providers/sms/index.ts';
+import { createLocalSmsVerifier } from './providers/sms/local.ts';
 
 export interface AppDependencies {
-  config: Pick<Config, 'NODE_ENV'>;
+  config: Pick<
+    Config,
+    'NODE_ENV' | 'JWT_SECRET' | 'ACCESS_TOKEN_MINUTES' | 'DEV_OTP_CODE' | 'MIN_APP_VERSION'
+  >;
   logger: Logger;
+  db: Orm;
   pingDatabase: () => Promise<void>;
+  now?: () => Date;
+  sms?: SmsVerifier;
 }
 
-export function createApp({ config, logger, pingDatabase }: AppDependencies): Express {
+export function createApp(dependencies: AppDependencies): Express {
+  const { config, logger, db, pingDatabase, now = () => new Date() } = dependencies;
+  const users = createUserService(db, now);
   const app = express();
   app.use(requestLogger(logger));
   app.use(helmet());
   app.use(express.json({ limit: '1mb' }));
 
   app.use(healthRoutes(pingDatabase));
+  app.use(appConfigRoutes(config.MIN_APP_VERSION));
 
   // Built after the route modules are imported, so that each has registered itself.
   const document = buildDocument();
@@ -40,6 +61,20 @@ export function createApp({ config, logger, pingDatabase }: AppDependencies): Ex
       `${missing.length} app operations are not built yet: not ready for production.`,
     );
   }
+
+  // Made after the production check above: the local providers refuse to exist there.
+  const auth = createAuthService({
+    sessions: createSessionRepository(db),
+    users,
+    sms: dependencies.sms ?? createLocalSmsVerifier({ db, logger, now, config }),
+    tokens: createTokens(config.JWT_SECRET, config.ACCESS_TOKEN_MINUTES, now),
+    limiter: createRateLimiter(db, now),
+    now,
+  });
+  const requireAuth = createRequireAuth(auth);
+  app.use(authRoutes(auth, requireAuth));
+  app.use(userRoutes(users, requireAuth));
+
   app.use(notBuiltRoutes(contract, document));
 
   app.use(notFound);

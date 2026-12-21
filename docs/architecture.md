@@ -90,9 +90,9 @@ Notes:
 ## 4. Sign-in
 
 - Access token: JWT, 15 minutes, holding only the user id and session id. Refresh token: random, 60 days, stored hashed.
-- Every refresh issues a new pair. Using an old refresh token again ends the session. The token just replaced is accepted for 30 seconds, because a phone can lose the reply.
+- Every refresh issues a new pair. Using an old refresh token again ends the session. The token just replaced is accepted for 30 seconds, because a phone can lose the reply. A token starts with its session id, and the next one is derived from it with the secret, so a repeated refresh gets the same answer. The app shares one refresh between requests that fail together.
 - Each request also checks that the session is still open. This makes sign-out, suspension and deletion work at once, as the contract requires.
-- Codes are 4 digits, last 10 minutes and allow 5 attempts. Sending is limited per phone number and per IP address. The limits matter more than usual because 4 digits are easy to guess.
+- Codes are 4 digits, last 10 minutes and allow 5 attempts. Sending is limited to once in 30 seconds (an early repeat sends nothing and keeps the code), then 5 an hour for a number and 20 for an IP address. Checking is limited to 15 an hour for a number and 60 for an address. The limits matter more than usual because 4 digits are easy to guess.
 - **A wrong code is 400, not 401.** The app treats 401 as "the session is over".
 - Checking the code also records that the person accepted the terms, because the phone screen says so.
 - A development sign-in code never works when `NODE_ENV=production`.

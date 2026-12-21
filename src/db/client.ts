@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
 export type Database = ReturnType<typeof createDatabase>;
+export type Orm = Database['orm'];
 
 export function createDatabase(url: string, onError: (error: Error) => void = () => {}) {
   const pool = new pg.Pool({

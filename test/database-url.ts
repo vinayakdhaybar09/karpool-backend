@@ -1,4 +1,4 @@
-import { loadConfig, readEnvFile } from '../src/config.ts';
+import { databaseUrl, readEnvFile } from '../src/config.ts';
 
 /** Tests wipe data, so they stop rather than touch the development database. */
 export function testDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
@@ -10,7 +10,7 @@ export function testDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
       throw new Error('TEST_DATABASE_URL points at the development database.');
     }
   }
-  return loadConfig({ NODE_ENV: 'test', DATABASE_URL: url }).DATABASE_URL;
+  return databaseUrl.parse(url);
 }
 
 /** Neon's pooled and direct hosts lead to the same database. */

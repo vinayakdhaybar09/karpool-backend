@@ -1,18 +1,40 @@
 import { z } from 'zod';
 
-const databaseUrl = z
+export const databaseUrl = z
   .url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// address' })
   // pg treats `require` as `verify-full` today and will weaken it in its next major version.
   .transform((url) => url.replace('sslmode=require', 'sslmode=verify-full'));
 
-const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'staging', 'production']),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
-  DATABASE_URL: databaseUrl,
-  /** Not through the pooler: for migrations and, later, background jobs. */
-  DATABASE_DIRECT_URL: databaseUrl.optional(),
-});
+const schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'staging', 'production']),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
+    DATABASE_URL: databaseUrl,
+    /** Not through the pooler: for migrations and, later, background jobs. */
+    DATABASE_DIRECT_URL: databaseUrl.optional(),
+    /** Signs access tokens. Make one with `openssl rand -base64 48`. */
+    JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    ACCESS_TOKEN_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+    /** A fixed sign-in code for development. Never accepted in production. */
+    DEV_OTP_CODE: z
+      .string()
+      .regex(/^\d{4}$/, 'must be 4 digits')
+      .optional(),
+    MIN_APP_VERSION: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/, 'must look like 1.0.0')
+      .default('1.0.0'),
+  })
+  .superRefine((config, ctx) => {
+    if (config.NODE_ENV === 'production' && config.DEV_OTP_CODE) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEV_OTP_CODE'],
+        message: 'is not allowed in production',
+      });
+    }
+  });
 
 export type Config = z.infer<typeof schema>;
 

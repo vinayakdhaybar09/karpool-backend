@@ -2,7 +2,7 @@
 
 API for the Karpool carpooling app (iOS and Android, US first). The app lives in its own repository, `../karpool`.
 
-**Status: Phase 0 (foundation) is built. No product features yet.**
+**Status: Phase 1 (sign-in and sessions) is built.** See the table in [docs/plan.md](docs/plan.md).
 
 ## Set up
 
@@ -14,7 +14,7 @@ Needs Node 24 and a [Neon](https://neon.com) project (PostgreSQL 18, US region).
    npm install
    ```
 
-2. Copy the settings file, then fill in the three database links:
+2. Copy the settings file, then fill in the database links and the secret:
 
    ```bash
    cp -n .env.example .env
@@ -23,6 +23,7 @@ Needs Node 24 and a [Neon](https://neon.com) project (PostgreSQL 18, US region).
    - `DATABASE_URL`: Neon's **Connect** window, pooled.
    - `DATABASE_DIRECT_URL`: the same window, **Connection pooling** off.
    - `TEST_DATABASE_URL`: the direct link with the database name changed to `karpool_test`. Create it once in Neon (**Databases → New database**). Tests wipe it.
+   - `JWT_SECRET`: a long random value of your own, from `openssl rand -base64 48`.
 
 3. Prepare the database and start:
 
@@ -35,6 +36,16 @@ Needs Node 24 and a [Neon](https://neon.com) project (PostgreSQL 18, US region).
    ```
 
 The server is on `http://localhost:4000`: `/health`, `/ready`, `/openapi.json` and, in development, `/docs`.
+
+## Sign in from the app
+
+No SMS is sent yet. The code appears in the server's terminal: `Sign-in code for the number ending 0123: ....`
+
+1. Find your Mac's address: `ipconfig getifaddr en0`.
+2. In `../karpool/.env.local`, set `EXPO_PUBLIC_API_URL=http://<that address>:4000`.
+3. Restart Expo with `npx expo start -c`. The phone and the Mac must be on the same Wi-Fi.
+
+Leave `EXPO_PUBLIC_API_URL` empty to go back to the mock.
 
 ## Commands
 

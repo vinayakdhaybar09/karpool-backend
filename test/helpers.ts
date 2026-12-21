@@ -1,15 +1,41 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { sql } from 'drizzle-orm';
 import { createApp, type AppDependencies } from '../src/app.ts';
+import { createDatabase, type Orm } from '../src/db/client.ts';
 import { createLogger } from '../src/http/logging.ts';
+import { testDatabaseUrl } from './database-url.ts';
 
-export async function serve(overrides: Partial<AppDependencies> = {}) {
-  const app = createApp({
-    config: { NODE_ENV: 'test' },
+export const testConfig: AppDependencies['config'] = {
+  NODE_ENV: 'test',
+  JWT_SECRET: 'a-test-secret-that-is-long-enough-to-use',
+  ACCESS_TOKEN_MINUTES: 15,
+  MIN_APP_VERSION: '1.0.0',
+};
+
+let database: ReturnType<typeof createDatabase> | undefined;
+/** One pool for each test file, opened only when used. */
+export function testDatabase() {
+  database ??= createDatabase(testDatabaseUrl());
+  return database;
+}
+
+export async function emptyTables(db: Orm) {
+  await db.execute(sql`truncate users, sessions, verification_codes, rate_limits cascade`);
+}
+
+export function dependencies(overrides: Partial<AppDependencies> = {}): AppDependencies {
+  return {
+    config: testConfig,
     logger: createLogger('silent'),
+    db: testDatabase().orm,
     pingDatabase: async () => {},
     ...overrides,
-  });
+  };
+}
+
+export async function serve(overrides: Partial<AppDependencies> = {}) {
+  const app = createApp(dependencies(overrides));
   const server = createServer(app);
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const { port } = server.address() as AddressInfo;
