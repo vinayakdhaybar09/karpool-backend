@@ -55,7 +55,7 @@ All ids are UUIDs. All tables have `created_at`; changing ones have `updated_at`
 
 | Table | Main columns | Phase |
 |---|---|---|
-| `users` | `phone` (unique, E.164), names, `gender`, `commute_role`, `photo_key`, `time_zone`, `terms_accepted_at`, `terms_version`, `last_active_at`, `deleted_at` | 1 |
+| `users` | `phone` (unique, E.164), names, `gender`, `commute_role`, `company_id`, `company_name` (chosen; verified only with a work email), `photo_key`, `time_zone`, `terms_accepted_at`, `terms_version`, `last_active_at`, `deleted_at` | 1 |
 | `sessions` | `user_id`, `refresh_hash`, `previous_hash`, `expires_at`, `revoked_at` | 1 |
 | `verification_codes` | `purpose` (sms, work_email), `target`, `code_hash`, `attempts`, `expires_at` | 1 |
 | `rate_limits` | `key`, `window_start`, `count` | 1 |

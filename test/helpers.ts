@@ -21,7 +21,9 @@ export function testDatabase() {
 }
 
 export async function emptyTables(db: Orm) {
-  await db.execute(sql`truncate users, sessions, verification_codes, rate_limits cascade`);
+  await db.execute(
+    sql`truncate users, sessions, verification_codes, rate_limits, companies, company_domains cascade`,
+  );
 }
 
 export function dependencies(overrides: Partial<AppDependencies> = {}): AppDependencies {

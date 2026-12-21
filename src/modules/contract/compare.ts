@@ -64,7 +64,10 @@ function choices(schema: JsonSchema, doc: Contract): JsonSchema[] {
   const s = resolve(schema, doc);
   const union = s.anyOf ?? s.oneOf;
   if (union) return union.flatMap((part) => choices(part, doc));
-  if (Array.isArray(s.type)) return s.type.map((type) => ({ ...s, type }));
+  // A null choice has no fields of its own, whatever the object beside it requires.
+  if (Array.isArray(s.type)) {
+    return s.type.map((type) => (type === 'null' ? { type } : { ...s, type }));
+  }
   return [s];
 }
 

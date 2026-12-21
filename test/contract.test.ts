@@ -26,7 +26,7 @@ describe('parts not built yet', () => {
 
   it('gives lists as [] and the rest as 501', async () => {
     expect(await (await api.request('/rides?status=upcoming')).json()).toEqual([]);
-    const res = await api.request('/users/me/details', { method: 'PATCH' });
+    const res = await api.request('/referrals/me');
     expect(res.status).toBe(501);
     expect(await res.json()).toEqual({ status: 501, message: 'This part is not built yet.' });
   });

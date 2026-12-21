@@ -39,14 +39,7 @@ export function createAuthService(deps: AuthDependencies) {
     async sendCode(phone: string, ip: string) {
       await limiter.take(`send:ip:${ip}`, limits.sendPerIp);
       // Pressing "Send" again too soon sends nothing and keeps the code already sent.
-      const wait = await limiter
-        .take(`send:soon:${phone}`, { max: 1, windowMs: RESEND_SECONDS * 1000 })
-        .then(() => false)
-        .catch((error) => {
-          if (error instanceof HttpError && error.status === 429) return true;
-          throw error;
-        });
-      if (!wait) {
+      if (await limiter.first(`send:soon:${phone}`, RESEND_SECONDS * 1000)) {
         await limiter.take(`send:phone:${phone}`, limits.sendPerPhone);
         await sms.send(phone);
       }

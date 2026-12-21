@@ -23,6 +23,13 @@ export function createSessionRepository(db: Orm) {
         .where(and(eq(sessions.id, id), isNull(sessions.revokedAt)));
     },
 
+    async revokeAll(userId: string, at: Date): Promise<void> {
+      await db
+        .update(sessions)
+        .set({ revokedAt: at })
+        .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+    },
+
     /** Runs `work` while no other request can change this session. */
     locked<T>(
       id: string,

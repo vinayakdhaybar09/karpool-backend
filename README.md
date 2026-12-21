@@ -2,7 +2,7 @@
 
 API for the Karpool carpooling app (iOS and Android, US first). The app lives in its own repository, `../karpool`.
 
-**Status: Phase 1 (sign-in and sessions) is built.** See the table in [docs/plan.md](docs/plan.md).
+**Status: Phase 2 (profile, commute and work email) is built.** See the table in [docs/plan.md](docs/plan.md).
 
 ## Set up
 
@@ -39,7 +39,7 @@ The server is on `http://localhost:4000`: `/health`, `/ready`, `/openapi.json` a
 
 ## Sign in from the app
 
-No SMS is sent yet. The code appears in the server's terminal: `Sign-in code for the number ending 0123: ....`
+No SMS or email is sent yet. Both codes appear in the server's terminal: `Sign-in code for the number ending 0123: ....` and `Email to an address at company.com | Your Karpool code | ....`
 
 1. Find your Mac's address: `ipconfig getifaddr en0`.
 2. In `../karpool/.env.local`, set `EXPO_PUBLIC_API_URL=http://<that address>:4000`.
@@ -57,6 +57,7 @@ Leave `EXPO_PUBLIC_API_URL` empty to go back to the mock.
 | `npm run build`, `npm start` | Compiles to `dist/` and runs it |
 | `npm run db:generate` | Writes a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Applies migrations to the development database |
+| `npm run db:seed` | Adds sample companies |
 | `npm run openapi` | Rewrites `docs/api/openapi.json` |
 | `npm run contract:check` | Lists app operations not built yet and fails on a shape mismatch |
 

@@ -1570,14 +1570,38 @@
                     "maxItems": 5,
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "Design",
+                        "Engineering",
+                        "Finance",
+                        "Marketing",
+                        "Sales",
+                        "Product",
+                        "Data",
+                        "Operations",
+                        "Human resources",
+                        "Teaching"
+                      ]
                     }
                   },
                   "interests": {
                     "maxItems": 3,
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "Music",
+                        "Baseball",
+                        "Football",
+                        "Movies",
+                        "Books",
+                        "Travel",
+                        "Cooking",
+                        "Fitness",
+                        "Technology",
+                        "Photography"
+                      ]
                     }
                   },
                   "birthDate": {

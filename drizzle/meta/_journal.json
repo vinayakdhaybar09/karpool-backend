@@ -15,6 +15,13 @@
       "when": 1797882360129,
       "tag": "0001_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797884131120,
+      "tag": "0002_profile_commute_work_email",
+      "breakpoints": true
     }
   ]
 }

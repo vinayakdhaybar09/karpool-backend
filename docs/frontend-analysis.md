@@ -58,7 +58,7 @@ Everything here adds to the contract. Nothing is removed, so the mock keeps work
 | # | Addition | Why | Phase |
 |---|---|---|---|
 | K1 | `refreshToken` in the reply of `POST /auth/otp/verify`; new `POST /auth/refresh`; the app refreshes once on a 401 | Today any 401 signs the person out, so a 15-minute token would do it every 15 minutes | 1 |
-| K2 | The app reads `GET /users/me` when it opens, and uses the reply of `PATCH /users/me` | It is read only right after sign-in, so changes made by the server or on a second phone are never seen | 2 |
+| K2 | **Done in Phase 2.** The app reads `GET /users/me` when it opens, and uses the reply of `PATCH /users/me` | It is read only right after sign-in, so changes made by the server or on a second phone are never seen | 2 |
 | K3 | `POST /routes`, `POST /places/reverse`, and `lat` and `lon` on `GET /places/search` | The app calls OpenRouteService itself, with the key readable inside it | 3 |
 | K4 | `routeToken` when posting or editing a ride; `distanceM` on a ride | The app sends its own line. The server must use its own to limit the price | 3 |
 | K5 | Notification kind `changed` | Edit ride promises "They will be told about the change", but no kind exists. The app already shows a bell for a kind it does not know | 5 |
@@ -116,7 +116,7 @@ Pickup is "the point on the driver's route nearest the rider's start". If the ri
 | F1 | A **rider's** commute does nothing. Home says "Rides show up here the day before they leave", and there are two switches, but only drivers' rides are posted | `CommuteSet.tsx`, `CommuteTab.tsx` | Post them for riders too, as seat requests. Same text and Prime button for both roles | 6 |
 | F2 | "The day before" is wrong for drivers too: rides are posted 7 days ahead | `CommuteSet.tsx` | Change the text | 6 |
 | F3 | A refused cancel always says "Try again in a moment", hiding the reason | `RideActionsSheet.tsx` | Show the server's message | 3 |
-| F4 | Choosing another company after verifying still shows the tick | `WorkEmailScreen.tsx` | Solved by K2 | 2 |
+| F4 | Choosing another company after verifying still shows the tick | `WorkEmailScreen.tsx` | Solved by K2 (done in Phase 2) | 2 |
 | F5 | "Bike" is still used for motorcycle, with a bicycle icon | `VehiclesScreen.tsx`, `VehicleScreen.tsx` | Text and icon | 9 |
 | F6 | After acceptance, the ride page and map show the rider the driver's exact start and end | mock `privateView()`, `RideTimeline.tsx` | Keep them rough, as before acceptance. Pickup and drop stay exact | 5 |
 

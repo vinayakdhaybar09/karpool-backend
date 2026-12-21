@@ -1,8 +1,12 @@
 import { and, eq, isNull, lt, or } from 'drizzle-orm';
 import type { Orm } from '../../db/client.ts';
-import { users } from '../../db/schema.ts';
+import { emergencyContacts, profiles, users, vehicles } from '../../db/schema.ts';
 
 export type UserRow = typeof users.$inferSelect;
+export type UserChange = Partial<typeof users.$inferInsert>;
+export type ProfileChange = Omit<Partial<typeof profiles.$inferInsert>, 'userId'>;
+export type VehicleValues = Omit<typeof vehicles.$inferInsert, 'userId' | 'type' | 'id'>;
+type ContactValues = Omit<typeof emergencyContacts.$inferInsert, 'userId'>;
 
 export function createUserRepository(db: Orm) {
   return {
@@ -25,6 +29,12 @@ export function createUserRepository(db: Orm) {
       return row;
     },
 
+    async update(id: string, change: UserChange): Promise<void> {
+      if (Object.keys(change).length) {
+        await db.update(users).set(change).where(eq(users.id, id));
+      }
+    },
+
     async touch(id: string, at: Date, olderThan: Date): Promise<void> {
       await db
         .update(users)
@@ -32,6 +42,76 @@ export function createUserRepository(db: Orm) {
         .where(
           and(eq(users.id, id), or(isNull(users.lastActiveAt), lt(users.lastActiveAt, olderThan))),
         );
+    },
+
+    async details(userId: string) {
+      const [[profile], cars, [contact]] = await Promise.all([
+        db.select().from(profiles).where(eq(profiles.userId, userId)),
+        db.select().from(vehicles).where(eq(vehicles.userId, userId)),
+        db.select().from(emergencyContacts).where(eq(emergencyContacts.userId, userId)),
+      ]);
+      return { profile, vehicles: cars, contact };
+    },
+
+    async saveProfile(userId: string, change: ProfileChange): Promise<void> {
+      if (!Object.keys(change).length) return;
+      await db
+        .insert(profiles)
+        .values({ userId, ...change })
+        .onConflictDoUpdate({
+          target: profiles.userId,
+          set: { ...change, updatedAt: new Date() },
+        });
+    },
+
+    async saveVehicle(userId: string, type: 'car' | 'bike', value: VehicleValues | null) {
+      if (!value) {
+        await db.delete(vehicles).where(and(eq(vehicles.userId, userId), eq(vehicles.type, type)));
+        return;
+      }
+      await db
+        .insert(vehicles)
+        .values({ userId, type, ...value })
+        .onConflictDoUpdate({
+          target: [vehicles.userId, vehicles.type],
+          set: { ...value, updatedAt: new Date() },
+        });
+    },
+
+    async saveContact(userId: string, value: ContactValues | null) {
+      if (!value) {
+        await db.delete(emergencyContacts).where(eq(emergencyContacts.userId, userId));
+        return;
+      }
+      await db
+        .insert(emergencyContacts)
+        .values({ userId, ...value })
+        .onConflictDoUpdate({
+          target: emergencyContacts.userId,
+          set: { ...value, updatedAt: new Date() },
+        });
+    },
+
+    /** Removes personal data and frees the number. The bare row stays for others' history. */
+    async erase(userId: string, at: Date): Promise<void> {
+      await db.delete(profiles).where(eq(profiles.userId, userId));
+      await db.delete(vehicles).where(eq(vehicles.userId, userId));
+      await db.delete(emergencyContacts).where(eq(emergencyContacts.userId, userId));
+      await db
+        .update(users)
+        .set({
+          phone: null,
+          firstName: 'Deleted',
+          lastName: 'account',
+          gender: null,
+          commuteRole: null,
+          photoKey: null,
+          timeZone: null,
+          companyId: null,
+          companyName: null,
+          deletedAt: at,
+        })
+        .where(eq(users.id, userId));
     },
   };
 }

@@ -26,6 +26,17 @@ export function createRateLimiter(db: Orm, now: () => Date) {
         throw new HttpError(429, 'Too many tries. Wait a while and try again.');
       }
     },
+
+    /** True for the first use in the window. For quietly ignoring an early repeat. */
+    async first(key: string, windowMs: number): Promise<boolean> {
+      try {
+        await this.take(key, { max: 1, windowMs });
+        return true;
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 429) return false;
+        throw error;
+      }
+    },
   };
 }
 

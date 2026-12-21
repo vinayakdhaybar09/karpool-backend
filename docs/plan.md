@@ -1,12 +1,12 @@
 # Backend plan
 
-**Status: Phase 1 done.** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
+**Status: Phase 2 done.** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
 
 | # | Phase | Needs an account? | Status |
 |---|---|---|---|
 | 0 | [Foundation](#phase-0-foundation) | Yes: Neon (free) | Done |
 | 1 | [Sign-in and sessions](#phase-1-sign-in-and-sessions) | No | Done |
-| 2 | [Profile, commute and work email](#phase-2-profile-commute-and-work-email) | No | Not started |
+| 2 | [Profile, commute and work email](#phase-2-profile-commute-and-work-email) | No | Done |
 | 3 | [Places, routes, rides and access](#phase-3-places-routes-rides-and-access) | No (your existing OpenRouteService key is optional) | Not started |
 | 4 | [Matching and safety](#phase-4-matching-and-safety) | No | Not started |
 | 5 | [Requests, seats and notifications](#phase-5-requests-seats-and-notifications) | No | Not started |

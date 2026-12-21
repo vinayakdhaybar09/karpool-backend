@@ -44,6 +44,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate-cli.ts",
     "openapi": "tsx scripts/openapi.ts",
-    "contract:check": "tsx scripts/contract-check.ts"
+    "contract:check": "tsx scripts/contract-check.ts",
+    "db:seed": "tsx src/db/seed.ts"
   }
 }

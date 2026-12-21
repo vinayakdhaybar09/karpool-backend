@@ -1,8 +1,10 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
+import type { PgDatabase } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 
 export type Database = ReturnType<typeof createDatabase>;
-export type Orm = Database['orm'];
+/** The pool or an open transaction: repositories work with either. */
+export type Orm = PgDatabase<NodePgQueryResultHKT, Record<string, never>>;
 
 export function createDatabase(url: string, onError: (error: Error) => void = () => {}) {
   const pool = new pg.Pool({
