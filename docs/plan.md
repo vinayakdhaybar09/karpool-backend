@@ -1,10 +1,10 @@
 # Backend plan
 
-**Status: waiting for approval. No application code has been written.** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
+**Status: Phase 0 built, waiting for your check.** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
 
 | # | Phase | Needs an account? | Status |
 |---|---|---|---|
-| 0 | [Foundation](#phase-0-foundation) | Yes: Neon (free) | Not started |
+| 0 | [Foundation](#phase-0-foundation) | Yes: Neon (free) | Built, waiting for your check |
 | 1 | [Sign-in and sessions](#phase-1-sign-in-and-sessions) | No | Not started |
 | 2 | [Profile, commute and work email](#phase-2-profile-commute-and-work-email) | No | Not started |
 | 3 | [Places, routes, rides and access](#phase-3-places-routes-rides-and-access) | No (your existing OpenRouteService key is optional) | Not started |
@@ -80,7 +80,7 @@ The mock has a developer menu that plays the other person. The server gets the s
 **Goal.** An empty but complete service: it starts, connects to PostgreSQL with PostGIS, reports its health, and has tests and CI.
 
 **Prerequisites**
-- A Neon project with PostgreSQL 17 in a US region. In `.env`: `DATABASE_URL` (the pooled link) and `DATABASE_DIRECT_URL` (the same link with connection pooling off).
+- A Neon project with PostgreSQL 18 in a US region. In `.env`: `DATABASE_URL` (the pooled link) and `DATABASE_DIRECT_URL` (the same link with connection pooling off).
 - Tests use a second database, `karpool_test`, in the same project (`TEST_DATABASE_URL`). Phase 0 creates it. Docker is not needed on this Mac.
 - An empty private GitHub repository, `karpool-backend`. Needed only for CI.
 - Node 24. Already installed.
@@ -109,7 +109,7 @@ Start Phase 0 (Foundation) of the Karpool backend, in karpool-backend/.
 
 Read AGENTS.md, docs/architecture.md, docs/decisions.md and Phase 0 in docs/plan.md first.
 Check that Node is 24, that .env has DATABASE_URL and DATABASE_DIRECT_URL, and that the database is
-PostgreSQL 17 with PostGIS available. If not, stop and tell me what is missing. Never print a link.
+PostgreSQL 18 with PostGIS available. If not, stop and tell me what is missing. Never print a link.
 The database is on Neon; Docker is not installed on this Mac.
 
 Build only:
@@ -740,7 +740,7 @@ Finish with test steps and wait.
 
 **Goal.** The server runs in the US on the internet, so phones work away from your Wi-Fi.
 
-**Prerequisites.** Accounts: GitHub (repository pushed), **Neon** (PostgreSQL 17, US), **Render**, **AWS** (card), **Sentry**. See [accounts.md](accounts.md).
+**Prerequisites.** Accounts: GitHub (repository pushed), **Neon** (PostgreSQL 18, US), **Render**, **AWS** (card), **Sentry**. See [accounts.md](accounts.md).
 
 **Database.** The same migrations, on a Neon production database, separate from development and tests. No new tables.
 

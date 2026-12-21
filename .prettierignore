@@ -1,0 +1,7 @@
+dist/
+coverage/
+drizzle/
+contract/
+docs/
+*.md
+package-lock.json

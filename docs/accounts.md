@@ -10,7 +10,7 @@ These are needed first or can take a long time.
 
 | What | Why now | Where |
 |---|---|---|
-| **Neon** | Needed for Phase 0. PostgreSQL 17, US region | [neon.com](https://neon.com) |
+| **Neon** | Set up for Phase 0. PostgreSQL 18, US region | [neon.com](https://neon.com) |
 | **Domain name** | Needed for email (Phase 12), the privacy policy page and the store listings | Any registrar |
 | **Terms and privacy policy** | Both stores need them, and a lawyer takes time. The app has empty settings for their web addresses | A lawyer |
 | **Support email address** | The app shows it for help. It can come with the domain | Your email provider |
@@ -23,7 +23,7 @@ These are needed first or can take a long time.
 |---|---|---|---|---|
 | 0 | GitHub | Free | Nothing | You have one. Create an empty private repository `karpool-backend` |
 | 3 | OpenRouteService | Free | `ORS_API_KEY` | **You already have a key** in the app's `.env.local`. Create a second one for the server |
-| 0 | Neon | Free plan: 100 compute hours a month, 1 GB for each project | `DATABASE_URL` (pooled), `DATABASE_DIRECT_URL` | Choose **PostgreSQL 17** and a **US region** near the Render one |
+| 0 | Neon | Free plan: 100 compute hours a month, 1 GB for each project | `DATABASE_URL` (pooled), `DATABASE_DIRECT_URL` | Use **PostgreSQL 18** and a **US region** near the Render one |
 | 10 | Render | Free plan sleeps after 15 minutes, which drops chat. Use a paid one for real use | Nothing in `.env` | Connects to GitHub |
 | 10 | Sentry | Free plan (check) | `SENTRY_DSN` | One project for the backend |
 | 10 | AWS | Needs a card; small S3 costs | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET` | Turn on two-step sign-in and a budget alert. Create a limited user, not root keys |

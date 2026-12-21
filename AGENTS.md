@@ -2,7 +2,7 @@
 
 API for a US carpooling app. The app is a separate repository at `../karpool`.
 
-**Status: planning. Do not write application code until the owner approves `docs/plan.md`.**
+**Status: see the table in `docs/plan.md`. Start a phase only when the owner asks for it.**
 
 ## Read first
 
@@ -43,7 +43,7 @@ API for a US carpooling app. The app is a separate repository at `../karpool`.
 
 ## Stack
 
-TypeScript (strict), Node.js 24, Express 5, zod 4, zod-to-openapi, Drizzle, PostgreSQL 17 with PostGIS, pg-boss, ws, pino, Vitest, Docker. Do not add a framework, ORM, queue or Redis without a decision in `docs/decisions.md`.
+TypeScript (strict), Node.js 24, Express 5, zod 4, zod-to-openapi, Drizzle, PostgreSQL 18 with PostGIS, pg-boss, ws, pino, Vitest, Docker. Do not add a framework, ORM, queue or Redis without a decision in `docs/decisions.md`.
 
 Check the installed version's documentation before using a library. Do not rely on memory.
 
@@ -119,7 +119,9 @@ test/                   helpers and tests that cross modules
 
 ## Commands
 
-Added in Phase 0. The planned names are `dev`, `build`, `lint`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:seed`, `openapi`, `contract:check`, `job`, `demo` and `prime:grant`. Some arrive in later phases.
+`dev`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `db:generate`, `db:migrate`, `openapi` and `contract:check` (see `README.md`). Still to come: `db:seed`, `job`, `demo` and `prime:grant`.
+
+Imports use the `.ts` extension. TypeScript stays on 6.0 until `typescript-eslint` supports 7.
 
 ## Before saying a task is done
 

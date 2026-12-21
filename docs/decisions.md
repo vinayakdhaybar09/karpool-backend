@@ -38,8 +38,8 @@ Used in the plan unless you say otherwise.
 | # | Assumption | Reason |
 |---|---|---|
 | A1 | Development and tests use two separate Neon databases | Tests wipe data. Stop the server when not working, to save free hours |
-| A2 | PostgreSQL 17 on Neon and in CI | They must match |
-| A3 | CI tests against a `postgis/postgis:17-3.5` service container | It runs on GitHub, needs no Neon password, and uses no free hours |
+| A2 | PostgreSQL 18 on Neon and in CI | They must match, and the Neon project was created with 18 |
+| A3 | CI tests against a `postgis/postgis:18-3.6` service container | It runs on GitHub, needs no Neon password, and uses no free hours |
 | A4 | Contract changes add fields and do not remove them, and the mock keeps working | The app always runs without a server |
 | A5 | A phase may edit the app repository, only for the changes listed in that phase | Each phase ends connected to the app |
 | A6 | Ages under 18 are refused when a birth date is given | The app already does this. The field is optional |
