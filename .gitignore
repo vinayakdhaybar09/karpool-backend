@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Secrets: every env file except the example
+.env
+.env.*
+!.env.example
+
+# Photos stored on disk in local development (Phase 9)
+storage/
