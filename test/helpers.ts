@@ -11,6 +11,7 @@ export const testConfig: AppDependencies['config'] = {
   JWT_SECRET: 'a-test-secret-that-is-long-enough-to-use',
   ACCESS_TOKEN_MINUTES: 15,
   MIN_APP_VERSION: '1.0.0',
+  ORS_BASE_URL: 'https://api.heigit.org',
 };
 
 let database: ReturnType<typeof createDatabase> | undefined;
@@ -22,7 +23,7 @@ export function testDatabase() {
 
 export async function emptyTables(db: Orm) {
   await db.execute(
-    sql`truncate users, sessions, verification_codes, rate_limits, companies, company_domains cascade`,
+    sql`truncate users, sessions, verification_codes, rate_limits, companies, company_domains, rides, route_options, entitlements cascade`,
   );
 }
 

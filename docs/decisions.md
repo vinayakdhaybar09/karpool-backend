@@ -50,6 +50,10 @@ Used in the plan unless you say otherwise.
 | A11 | A driver's approximate route line stays visible to riders, with 500 m hidden at both ends and no place names | Riders already see this before asking, and the map needs it. The pickup and drop are exact |
 | A12 | A rider's daily rides are seat requests by car, 1 seat | The commute form has no vehicle choice for riders |
 
+## To decide before Phase 4
+
+**How much of a route's ends to hide.** `open_line` cuts 500 m *along the road* from each end, as the app does. On a winding street that can be much less in a straight line: on the sample trip it leaves the line starting about 145 m from home. A possible fix is to cut until the line is also a minimum straight-line distance from the start and end.
+
 ## Open questions
 
 None. Every phase asks about its own details before it starts.

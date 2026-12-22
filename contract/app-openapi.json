@@ -2595,13 +2595,25 @@
         "tags": [
           "Places"
         ],
-        "summary": "Search places (mock only). The app now searches through OpenRouteService; keep or replace with the backend's own provider.",
+        "summary": "Search places",
         "parameters": [
           {
             "name": "q",
             "in": "query",
             "required": false,
             "description": "Text typed so far"
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "description": "Put results near this point first"
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": false,
+            "description": "With lat"
           }
         ],
         "responses": {
@@ -2644,6 +2656,325 @@
                       "address",
                       "latitude",
                       "longitude"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "number"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/places/reverse": {
+      "post": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "The address of a point picked on the map",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number"
+                  },
+                  "longitude": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "latitude": {
+                      "type": "number"
+                    },
+                    "longitude": {
+                      "type": "number"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "home",
+                        "office"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "address",
+                    "latitude",
+                    "longitude"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "number"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/routes": {
+      "post": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Up to three ways between two places",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "address": {
+                        "type": "string"
+                      },
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "home",
+                          "office"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "address",
+                      "latitude",
+                      "longitude"
+                    ]
+                  },
+                  "to": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "address": {
+                        "type": "string"
+                      },
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "home",
+                          "office"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "address",
+                      "latitude",
+                      "longitude"
+                    ]
+                  },
+                  "via": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "home",
+                            "office"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "address",
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Stops on the way"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to",
+                  "via"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "\"0\", \"1\" or \"2\": position among the alternatives"
+                      },
+                      "distanceM": {
+                        "type": "number"
+                      },
+                      "durationS": {
+                        "type": "number"
+                      },
+                      "via": {
+                        "type": "string",
+                        "description": "Main road"
+                      },
+                      "path": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "latitude": {
+                              "type": "number"
+                            },
+                            "longitude": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "latitude",
+                            "longitude"
+                          ]
+                        }
+                      },
+                      "routeToken": {
+                        "description": "Send with POST or PATCH /rides",
+                        "type": "string"
+                      },
+                      "sample": {
+                        "description": "true: a stand-in line that does not follow roads",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "distanceM",
+                      "durationS",
+                      "via",
+                      "path"
                     ]
                   }
                 }
@@ -2855,6 +3186,12 @@
                           ]
                         },
                         "description": "The line drawn on the map: road geometry from the route service, never straight hops"
+                      },
+                      "distanceM": {
+                        "description": "Road distance in meters, set by the server",
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
                       },
                       "departAt": {
                         "type": "string",
@@ -3105,6 +3442,10 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "routeToken": {
+                    "description": "From POST /routes. The server uses that line, not the one sent here",
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -3283,6 +3624,12 @@
                         ]
                       },
                       "description": "The line drawn on the map: road geometry from the route service, never straight hops"
+                    },
+                    "distanceM": {
+                      "description": "Road distance in meters, set by the server",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "departAt": {
                       "type": "string",
@@ -3542,6 +3889,10 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "routeToken": {
+                    "description": "From POST /routes. The server uses that line, not the one sent here",
+                    "type": "string"
                   }
                 }
               }
@@ -3711,6 +4062,12 @@
                         ]
                       },
                       "description": "The line drawn on the map: road geometry from the route service, never straight hops"
+                    },
+                    "distanceM": {
+                      "description": "Road distance in meters, set by the server",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "departAt": {
                       "type": "string",

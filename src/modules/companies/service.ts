@@ -33,6 +33,7 @@ export function createWorkEmailService(deps: WorkEmailDependencies) {
 
   return {
     search: (query: string) => repository.search(query),
+    hasWorkEmail: (userId: string) => repository.hasWorkEmail(userId),
 
     async sendCode(userId: string, email: string) {
       if (await limiter.first(`email:soon:${userId}:${email}`, RESEND_SECONDS * 1000)) {

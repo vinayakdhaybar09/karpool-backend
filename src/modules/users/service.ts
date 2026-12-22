@@ -1,4 +1,5 @@
 import type { Orm } from '../../db/client.ts';
+import { removeTravel } from '../rides/repository.ts';
 import { HttpError } from '../../http/errors.ts';
 import { createSessionRepository } from '../auth/repository.ts';
 import { createCodeStore } from '../auth/codes.ts';
@@ -96,6 +97,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string) {
 
   return {
     response,
+    hasVehicle: (userId: string, type: 'car' | 'bike') => repository.hasVehicle(userId, type),
 
     async signInByPhone(phone: string) {
       // The phone screen says that continuing accepts the terms.
@@ -185,6 +187,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string) {
       await db.transaction(async (tx) => {
         await createCompanyRepository(tx).removeWorkEmail(user.id);
         await createCommuteService(tx).remove(user.id);
+        await removeTravel(tx, user.id);
         await createSessionRepository(tx).revokeAll(user.id, now());
         if (user.phone) await createCodeStore(tx, secret, now).forget('sms', user.phone);
         await createUserRepository(tx).erase(user.id, now());

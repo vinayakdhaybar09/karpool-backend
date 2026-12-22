@@ -78,6 +78,14 @@ export function createUserRepository(db: Orm) {
         });
     },
 
+    async hasVehicle(userId: string, type: 'car' | 'bike'): Promise<boolean> {
+      const [row] = await db
+        .select({ id: vehicles.id })
+        .from(vehicles)
+        .where(and(eq(vehicles.userId, userId), eq(vehicles.type, type)));
+      return !!row;
+    },
+
     async saveContact(userId: string, value: ContactValues | null) {
       if (!value) {
         await db.delete(emergencyContacts).where(eq(emergencyContacts.userId, userId));

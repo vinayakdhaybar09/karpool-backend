@@ -124,6 +124,10 @@ The distances and times are constants in one file. The app sorts. Bike matches r
 - `PATCH /rides/{id}` without a token keeps the saved route if start, end and via points did not change. Otherwise it is refused.
 - Identical route requests are cached. The free OpenRouteService plan allows 2,000 directions a day and 40 a minute.
 - Place searches contain coordinates in the address. Request logs keep the path only, never the query.
+- The cache is in memory, so it starts empty after a restart and is not shared between servers.
+- A `routeToken` is a row in `route_options`. It works for 24 hours, for its owner, and only for the same stops.
+- Without `ORS_API_KEY`, routes and places are local stand-ins and routes carry `sample: true`. Production refuses to start without the key.
+- A cancelled ride is kept as `cancelled` and listed nowhere. Deleting the account removes the person's rides and route options.
 
 ## 7. Access, Prime and payments
 

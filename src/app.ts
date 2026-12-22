@@ -17,6 +17,12 @@ import { createAuthService } from './modules/auth/service.ts';
 import { createTokens } from './modules/auth/tokens.ts';
 import { commuteRoutes } from './modules/commutes/routes.ts';
 import { createCommuteService } from './modules/commutes/service.ts';
+import { placeRoutes } from './modules/places/routes.ts';
+import { createPlacesService } from './modules/places/service.ts';
+import { primeRoutes } from './modules/prime/routes.ts';
+import { createPrimeService } from './modules/prime/service.ts';
+import { rideRoutes } from './modules/rides/routes.ts';
+import { createRideService } from './modules/rides/service.ts';
 import { createCompanyRepository } from './modules/companies/repository.ts';
 import { companyRoutes } from './modules/companies/routes.ts';
 import { createWorkEmailService } from './modules/companies/service.ts';
@@ -27,13 +33,25 @@ import { userRoutes } from './modules/users/routes.ts';
 import { createUserService } from './modules/users/service.ts';
 import type { Mailer } from './providers/mail/index.ts';
 import { createLocalMailer } from './providers/mail/local.ts';
+import type { PlacesProvider } from './providers/places/index.ts';
+import { createLocalPlaces } from './providers/places/local.ts';
+import { createOrsPlaces } from './providers/places/ors.ts';
+import type { RoutingProvider } from './providers/routing/index.ts';
+import { createLocalRouting } from './providers/routing/local.ts';
+import { createOrsRouting } from './providers/routing/ors.ts';
 import type { SmsVerifier } from './providers/sms/index.ts';
 import { createLocalSmsVerifier } from './providers/sms/local.ts';
 
 export interface AppDependencies {
   config: Pick<
     Config,
-    'NODE_ENV' | 'JWT_SECRET' | 'ACCESS_TOKEN_MINUTES' | 'DEV_OTP_CODE' | 'MIN_APP_VERSION'
+    | 'NODE_ENV'
+    | 'JWT_SECRET'
+    | 'ACCESS_TOKEN_MINUTES'
+    | 'DEV_OTP_CODE'
+    | 'MIN_APP_VERSION'
+    | 'ORS_API_KEY'
+    | 'ORS_BASE_URL'
   >;
   logger: Logger;
   db: Orm;
@@ -41,6 +59,8 @@ export interface AppDependencies {
   now?: () => Date;
   sms?: SmsVerifier;
   mailer?: Mailer;
+  routing?: RoutingProvider;
+  places?: PlacesProvider;
 }
 
 export function createApp(dependencies: AppDependencies): Express {
@@ -84,7 +104,27 @@ export function createApp(dependencies: AppDependencies): Express {
   const requireAuth = createRequireAuth(auth);
   app.use(authRoutes(auth, requireAuth));
   app.use(userRoutes(users, requireAuth));
-  app.use(commuteRoutes(createCommuteService(db), requireAuth));
+  const commutes = createCommuteService(db);
+  app.use(commuteRoutes(commutes, requireAuth));
+
+  const ors = config.ORS_API_KEY && {
+    apiKey: config.ORS_API_KEY,
+    baseUrl: config.ORS_BASE_URL ?? 'https://api.heigit.org',
+  };
+  if (!ors && config.NODE_ENV === 'production') {
+    throw new Error('ORS_API_KEY is needed in production.');
+  }
+  const places = createPlacesService({
+    db,
+    routing: dependencies.routing ?? (ors ? createOrsRouting(ors) : createLocalRouting()),
+    places: dependencies.places ?? (ors ? createOrsPlaces(ors) : createLocalPlaces()),
+    commutes,
+    limiter,
+    now,
+  });
+  const prime = createPrimeService(db, now);
+  app.use(placeRoutes(places, requireAuth));
+  app.use(primeRoutes(prime, requireAuth));
   const workEmail = createWorkEmailService({
     repository: createCompanyRepository(db),
     users,
@@ -94,6 +134,15 @@ export function createApp(dependencies: AppDependencies): Express {
     now,
     fixedCode: config.DEV_OTP_CODE,
   });
+  const rideService = createRideService({
+    db,
+    places,
+    prime,
+    users,
+    workEmail,
+    now,
+  });
+  app.use(rideRoutes(rideService, requireAuth));
   app.use(companyRoutes(workEmail, requireAuth));
 
   app.use(notBuiltRoutes(contract, document));

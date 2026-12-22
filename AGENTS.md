@@ -33,6 +33,7 @@ API for a US carpooling app. The app is a separate repository at `../karpool`.
 - Karpool charges only for Prime. Riders **and** drivers need access to post, request and accept. Check it with `prime.access()`, never by asking a payment provider. A refusal is 402. No free rides, trials or voucher codes for now.
 - Pool types: `car` and `bike` (motorcycle). No taxi. A bike ride needs a verified work email for both people.
 - A ride with a confirmed co-rider cannot be changed, only cancelled.
+- One person cannot have two upcoming rides (offer or request) less than 30 minutes apart. Posting or moving a ride into that gap is 409. Cancelled rides do not count.
 - A driver never gets a rider's start, end or route. Pickup and drop are worked out on `open_line`, never on the full line, or a driver's home leaks. A rider never gets the driver's exact start or end, even after acceptance.
 - One request has two viewers. Test what **both** see (`docs/frontend-analysis.md`, section 5.1).
 - Money is in whole US cents. Distances are in meters. Phone numbers are E.164. Times are UTC in ISO 8601.
@@ -119,7 +120,7 @@ test/                   helpers and tests that cross modules
 
 ## Commands
 
-`dev`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:seed`, `openapi` and `contract:check` (see `README.md`). Still to come: `job`, `demo` and `prime:grant`.
+`dev`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:seed`, `prime:grant`, `openapi` and `contract:check` (see `README.md`). Still to come: `job` and `demo`.
 
 Imports use the `.ts` extension. TypeScript stays on 6.0 until `typescript-eslint` supports 7.
 

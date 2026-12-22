@@ -21,6 +21,9 @@ const schema = z
       .string()
       .regex(/^\d{4}$/, 'must be 4 digits')
       .optional(),
+    /** OpenRouteService. Without a key, sample routes and places are used. */
+    ORS_API_KEY: z.string().trim().min(1).optional(),
+    ORS_BASE_URL: z.url().default('https://api.heigit.org'),
     MIN_APP_VERSION: z
       .string()
       .regex(/^\d+\.\d+\.\d+$/, 'must look like 1.0.0')

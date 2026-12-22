@@ -73,6 +73,149 @@
         },
         "required": ["id", "name", "address", "latitude", "longitude"]
       },
+      "Point": {
+        "type": "object",
+        "properties": {
+          "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+          "longitude": { "type": "number", "minimum": -180, "maximum": 180 }
+        },
+        "required": ["latitude", "longitude"]
+      },
+      "Route": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "distanceM": { "type": "number" },
+          "durationS": { "type": "number" },
+          "via": { "type": "string" },
+          "path": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Point" }
+          },
+          "routeToken": { "type": "string" },
+          "sample": { "type": "boolean" }
+        },
+        "required": [
+          "id",
+          "distanceM",
+          "durationS",
+          "via",
+          "path",
+          "routeToken"
+        ]
+      },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "weeks": { "type": "integer" },
+          "price": { "type": "integer" },
+          "discount": { "type": "integer" }
+        },
+        "required": ["id", "name", "weeks", "price", "discount"]
+      },
+      "Ride": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string", "enum": ["offer", "request"] },
+          "status": {
+            "type": "string",
+            "enum": ["upcoming", "completed", "expired"]
+          },
+          "poolType": { "type": "string", "enum": ["car", "bike"] },
+          "from": { "$ref": "#/components/schemas/Place" },
+          "to": { "$ref": "#/components/schemas/Place" },
+          "via": { "type": "string" },
+          "viaPoints": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Place" }
+          },
+          "route": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Point" },
+            "maxItems": 20000
+          },
+          "distanceM": { "type": "integer" },
+          "departAt": { "type": "string", "format": "date-time" },
+          "seats": { "type": "integer" },
+          "seatsLeft": { "type": "integer" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "endedAt": { "type": "string", "format": "date-time" },
+          "pricePerSeat": { "type": "integer" }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "poolType",
+          "from",
+          "to",
+          "route",
+          "distanceM",
+          "departAt",
+          "seats",
+          "seatsLeft"
+        ]
+      },
+      "NewRide": {
+        "type": "object",
+        "properties": {
+          "kind": { "type": "string", "enum": ["offer", "request"] },
+          "poolType": { "type": "string", "enum": ["car", "bike"] },
+          "from": { "$ref": "#/components/schemas/Place" },
+          "to": { "$ref": "#/components/schemas/Place" },
+          "via": { "type": "string", "maxLength": 200 },
+          "route": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Point" },
+            "maxItems": 20000
+          },
+          "routeToken": { "type": "string", "format": "uuid" },
+          "viaPoints": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Place" },
+            "maxItems": 5
+          },
+          "departAt": { "type": "string", "format": "date-time" },
+          "seats": { "type": "integer", "minimum": 1, "maximum": 4 },
+          "pricePerSeat": { "type": "integer", "minimum": 0 }
+        },
+        "required": [
+          "kind",
+          "poolType",
+          "from",
+          "to",
+          "route",
+          "departAt",
+          "seats"
+        ]
+      },
+      "RidePatch": {
+        "type": "object",
+        "properties": {
+          "kind": { "type": "string", "enum": ["offer", "request"] },
+          "poolType": { "type": "string", "enum": ["car", "bike"] },
+          "from": { "$ref": "#/components/schemas/Place" },
+          "to": { "$ref": "#/components/schemas/Place" },
+          "via": { "type": "string", "maxLength": 200 },
+          "route": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Point" },
+            "maxItems": 20000
+          },
+          "routeToken": { "type": "string", "format": "uuid" },
+          "viaPoints": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Place" },
+            "maxItems": 5
+          },
+          "departAt": { "type": "string", "format": "date-time" },
+          "seats": { "type": "integer", "minimum": 1, "maximum": 4 },
+          "pricePerSeat": { "type": "integer", "minimum": 0 }
+        }
+      },
       "Company": {
         "type": "object",
         "properties": {
@@ -494,6 +637,455 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Commute" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/places/search": {
+      "get": {
+        "tags": ["Places"],
+        "summary": "Search places",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string", "maxLength": 100 },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": ["number", "null"],
+              "minimum": -90,
+              "maximum": 90
+            },
+            "required": false,
+            "name": "lat",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": ["number", "null"],
+              "minimum": -180,
+              "maximum": 180
+            },
+            "required": false,
+            "name": "lon",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Place" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/places/recent": {
+      "get": {
+        "tags": ["Places"],
+        "summary": "Places used lately",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Place" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/places/saved": {
+      "get": {
+        "tags": ["Places"],
+        "summary": "Home and office",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Place" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/places/reverse": {
+      "post": {
+        "tags": ["Places"],
+        "summary": "The address of a point",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Point" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Place" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/routes": {
+      "post": {
+        "tags": ["Places"],
+        "summary": "Ways between two places",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": { "$ref": "#/components/schemas/Place" },
+                  "to": { "$ref": "#/components/schemas/Place" },
+                  "via": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/Place" },
+                    "maxItems": 5,
+                    "default": []
+                  }
+                },
+                "required": ["from", "to"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Route" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscriptions/plans": {
+      "get": {
+        "tags": ["Prime"],
+        "summary": "Prime plans",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Plan" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscriptions/me": {
+      "get": {
+        "tags": ["Prime"],
+        "summary": "Access and the current plan",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "access": {
+                      "type": "object",
+                      "properties": {
+                        "allowed": { "type": "boolean" },
+                        "note": { "type": "string" }
+                      },
+                      "required": ["allowed", "note"]
+                    },
+                    "subscription": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "planId": { "type": "string" },
+                        "name": { "type": "string" },
+                        "weeks": { "type": "integer" },
+                        "endsAt": { "type": "string", "format": "date-time" }
+                      },
+                      "required": ["planId", "name", "weeks", "endsAt"]
+                    }
+                  },
+                  "required": ["access", "subscription"]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rides": {
+      "get": {
+        "tags": ["Rides"],
+        "summary": "Your rides by status",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["upcoming", "completed", "expired"]
+            },
+            "required": true,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Ride" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Rides"],
+        "summary": "Post a ride",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewRide" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ride" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rides/{id}": {
+      "patch": {
+        "tags": ["Rides"],
+        "summary": "Change a ride",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RidePatch" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Ride" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Rides"],
+        "summary": "Cancel a ride",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rides/{id}/affected": {
+      "get": {
+        "tags": ["Rides"],
+        "summary": "People with a request",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "people": { "type": "number" } },
+                  "required": ["people"]
+                }
               }
             }
           },

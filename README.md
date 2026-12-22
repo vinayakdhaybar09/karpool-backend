@@ -58,6 +58,7 @@ Leave `EXPO_PUBLIC_API_URL` empty to go back to the mock.
 | `npm run db:generate` | Writes a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Applies migrations to the development database |
 | `npm run db:seed` | Adds sample companies |
+| `npm run prime:grant -- <phone> [plan]` | Gives Prime to an account: `prime-4` (default), `prime-12` or `prime-24` |
 | `npm run openapi` | Rewrites `docs/api/openapi.json` |
 | `npm run contract:check` | Lists app operations not built yet and fails on a shape mismatch |
 

@@ -11,6 +11,7 @@ export function loadDocument() {
       JWT_SECRET: 'only-used-to-build-the-document-offline',
       ACCESS_TOKEN_MINUTES: 15,
       MIN_APP_VERSION: '1.0.0',
+      ORS_BASE_URL: 'https://api.heigit.org',
     },
     logger: createLogger('silent'),
     db: createDatabase('postgres://unused@127.0.0.1:1/unused').orm,

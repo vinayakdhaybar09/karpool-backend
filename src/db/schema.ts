@@ -12,6 +12,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { geographyLine, geographyPoint } from './geography.ts';
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const createdAt = () => at('created_at').notNull().defaultNow();
@@ -177,3 +178,96 @@ export const commutes = pgTable('commutes', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+export interface RoadStep {
+  name: string;
+  distanceM: number;
+}
+
+/** Routes offered to a person, kept so a ride can only use a line the server made. */
+export const routeOptions = pgTable(
+  'route_options',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: owner(),
+    stops: jsonb('stops').$type<{ latitude: number; longitude: number }[]>().notNull(),
+    line: geographyLine('line').notNull(),
+    distanceM: integer('distance_m').notNull(),
+    durationS: integer('duration_s').notNull(),
+    via: text('via').notNull(),
+    roads: jsonb('roads').$type<RoadStep[]>().notNull(),
+    expiresAt: at('expires_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('route_options_user_id').on(t.userId)],
+);
+
+export const rides = pgTable(
+  'rides',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: owner(),
+    kind: text('kind', { enum: ['offer', 'request'] }).notNull(),
+    poolType: text('pool_type', { enum: ['car', 'bike'] }).notNull(),
+    status: text('status', { enum: ['upcoming', 'completed', 'expired', 'cancelled'] })
+      .notNull()
+      .default('upcoming'),
+    fromPlace: jsonb('from_place').$type<StoredPlace>().notNull(),
+    toPlace: jsonb('to_place').$type<StoredPlace>().notNull(),
+    fromPoint: geographyPoint('from_point').notNull(),
+    toPoint: geographyPoint('to_point').notNull(),
+    viaPoints: jsonb('via_points').$type<StoredPlace[]>().notNull(),
+    /** The whole route. Only its owner sees it. */
+    line: geographyLine('line').notNull(),
+    /** The route with both ends cut off. Matching, pickup and drop use only this. */
+    openLine: geographyLine('open_line').notNull(),
+    distanceM: integer('distance_m').notNull(),
+    durationS: integer('duration_s').notNull(),
+    via: text('via').notNull(),
+    roads: jsonb('roads').$type<RoadStep[]>().notNull(),
+    departAt: at('depart_at').notNull(),
+    startedAt: at('started_at'),
+    endedAt: at('ended_at'),
+    seats: integer('seats').notNull(),
+    seatsLeft: integer('seats_left').notNull(),
+    priceCents: integer('price_cents'),
+    commuteDate: date('commute_date', { mode: 'string' }),
+    commuteLeg: text('commute_leg', { enum: ['morning', 'evening'] }),
+    edited: boolean('edited').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('rides_user_status').on(t.userId, t.status, t.departAt),
+    index('rides_search').on(t.status, t.kind, t.poolType, t.departAt),
+    index('rides_open_line').using('gist', t.openLine),
+    index('rides_from_point').using('gist', t.fromPoint),
+    index('rides_to_point').using('gist', t.toPoint),
+    unique('rides_one_per_commute_leg').on(t.userId, t.commuteDate, t.commuteLeg),
+  ],
+);
+
+export const plans = pgTable('plans', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  weeks: integer('weeks').notNull(),
+  priceCents: integer('price_cents').notNull(),
+  discountCents: integer('discount_cents').notNull(),
+});
+
+/** Time with Prime, however it was given. */
+export const entitlements = pgTable(
+  'entitlements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: owner(),
+    planId: text('plan_id')
+      .notNull()
+      .references(() => plans.id),
+    startsAt: at('starts_at').notNull(),
+    endsAt: at('ends_at').notNull(),
+    source: text('source', { enum: ['purchase', 'referral', 'support'] }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('entitlements_user_ends').on(t.userId, t.endsAt)],
+);
