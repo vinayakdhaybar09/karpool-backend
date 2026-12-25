@@ -64,8 +64,8 @@ Everything here adds to the contract. Nothing is removed, so the mock keeps work
 | K5 | Notification kind `changed` | Edit ride promises "They will be told about the change", but no kind exists. The app already shows a bell for a kind it does not know | 5 |
 | K6 | **Done in Phase 6.** `rating`, `reviews` and `completedRides` on `GET /users/me` | "How riders see you" always shows "New" and "0 reviews" (`PreviewTab.tsx`) | 6 |
 | K7 | **Done in Phase 7.** `clientId` on a message, `before` and `limit` on messages, `POST /conversations/{id}/read`, a WebSocket | Safe retries, long chats, no polling | 7 |
-| K8 | `GET /transactions` | The Transactions screen can only show the current plan | 8 |
-| K9 | `tax` in a quote may be `null`, shown as "Added at checkout" | Sales tax depends on an address the app never asks for. Stripe asks for it on its page | 8 |
+| K8 | **Done in Phase 8.** `GET /transactions` | The Transactions screen can only show the current plan | 8 |
+| K9 | **Done in Phase 8.** `tax` in a quote may be `null`, shown as "Added at checkout" | Sales tax depends on an address the app never asks for. Stripe asks for it on its page | 8 |
 | K10 | `photoUrl` on matches, chats and the confirmed driver's vehicle | Photos can be uploaded, but only the profile page can show one. The vehicle photo says "Riders spot you faster at pickup", and riders never get it | 9 |
 | K11 | `POST /push-tokens`, `DELETE /push-tokens/{id}` | Push | 13 |
 

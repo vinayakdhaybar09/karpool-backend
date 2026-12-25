@@ -147,6 +147,8 @@ Three questions are kept apart:
 
 **Purchase flow.** `POST /subscriptions/checkout` returns a web address, and the app opens it in the browser. The payment provider tells the server when it is paid, and only then does Prime start. Meanwhile the app asks `GET /subscriptions/me` every 5 seconds and finishes when `endsAt` changes. The local provider uses a page on the server in the same way, so the app needs no special case.
 
+**How it is built (Phase 8).** `PaymentProvider` (`src/providers/payments`) has one method, `createCheckout`; results come back through `payments.report({ ref, outcome, amountCents })`, the same call a Stripe webhook will make. The local provider serves `/dev/pay/<ref>` (Pay and Decline) and refuses to exist in production. A payment row is `pending`, `paid`, `declined` or `void`; one pending per person (unique index), and a new checkout voids the old. `report` locks the payment row, checks the amount, marks it paid and calls `prime.grant(…, tx)` in one transaction; the daily rides are posted after it commits. Referral rewards are `free-<weeks>` plans that are not for sale, so a subscription made only of rewards still fits the contract. Referrals count on the friend's first paid purchase, under a per-referrer advisory lock.
+
 Seat fares are never stored as payments. `price_cents` on a request is information for the two people.
 
 ## 8. Requests and rides

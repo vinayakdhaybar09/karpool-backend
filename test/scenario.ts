@@ -211,6 +211,7 @@ export function scenario(extra: Partial<AppDependencies> = {}) {
     job,
     jobs: () => app.locals.jobs,
     realtime: () => app.locals.realtime,
+    baseUrl: () => base,
     socketUrl: () => `${base.replace('http', 'ws')}/ws`,
     openSockets: () => socket.open(),
     setTime: (ms: number) => {
