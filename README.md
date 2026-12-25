@@ -22,8 +22,16 @@ Needs Node 24 and a [Neon](https://neon.com) project (PostgreSQL 18, US region).
 
    - `DATABASE_URL`: Neon's **Connect** window, pooled.
    - `DATABASE_DIRECT_URL`: the same window, **Connection pooling** off.
-   - `TEST_DATABASE_URL`: the direct link with the database name changed to `karpool_test`. Create it once in Neon (**Databases → New database**). Tests wipe it.
+   - `TEST_DATABASE_URL`: the test database, which tests wipe. Fastest is the local one in Docker (see below): `postgres://karpool:karpool-local-test-only@127.0.0.1:5433/karpool_test`. Or use Neon: the direct link with the database name changed to `karpool_test`, created once in **Databases → New database**.
    - `JWT_SECRET`: a long random value of your own, from `openssl rand -base64 48`.
+
+   **Local test database (optional, much faster).** Install Docker Desktop, then:
+
+   ```bash
+   npm run testdb:up
+   ```
+
+   The full test suite takes about 5 seconds against it, against more than 25 minutes on Neon. `npm run testdb:down` stops it and `npm run testdb:reset` deletes its data. Development still uses Neon.
 
 3. Prepare the database and start:
 
@@ -57,7 +65,7 @@ Leave `EXPO_PUBLIC_API_URL` empty to go back to the mock.
 | `npm run build`, `npm start` | Compiles to `dist/` and runs it |
 | `npm run db:generate` | Writes a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Applies migrations to the development database |
-| `npm run db:seed` | Adds sample companies |
+| `npm run db:seed` | Adds sample companies, and four sample people with rides tomorrow (not in production). Optional times: `-- 08:30 17:45` |
 | `npm run prime:grant -- <phone> [plan]` | Gives Prime to an account: `prime-4` (default), `prime-12` or `prime-24` |
 | `npm run openapi` | Rewrites `docs/api/openapi.json` |
 | `npm run contract:check` | Lists app operations not built yet and fails on a shape mismatch |

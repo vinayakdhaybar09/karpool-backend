@@ -271,3 +271,38 @@ export const entitlements = pgTable(
   },
   (t) => [index('entitlements_user_ends').on(t.userId, t.endsAt)],
 );
+
+/** "I do not want to see this person." Works in both directions, everywhere. */
+export const blocks = pgTable(
+  'blocks',
+  {
+    blockerId: uuid('blocker_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: uuid('blocked_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blockerId, t.blockedId] }),
+    index('blocks_blocked').on(t.blockedId),
+  ],
+);
+
+/** Kept for the safety team, so a report outlives the people in it. Handling them comes later. */
+export const reports = pgTable(
+  'reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reporterId: uuid('reporter_id').references(() => users.id, { onDelete: 'set null' }),
+    reportedId: uuid('reported_id').references(() => users.id, { onDelete: 'set null' }),
+    reason: text('reason', { enum: ['payment', 'abuse', 'no-show', 'unsafe', 'other'] }).notNull(),
+    details: text('details').notNull().default(''),
+    status: text('status', { enum: ['open', 'reviewed'] })
+      .notNull()
+      .default('open'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('reports_reported').on(t.reportedId)],
+);

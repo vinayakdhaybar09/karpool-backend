@@ -23,6 +23,12 @@ import { primeRoutes } from './modules/prime/routes.ts';
 import { createPrimeService } from './modules/prime/service.ts';
 import { rideRoutes } from './modules/rides/routes.ts';
 import { createRideService } from './modules/rides/service.ts';
+import { matchingRoutes } from './modules/matching/routes.ts';
+import { createMatchingService } from './modules/matching/service.ts';
+import { peopleRoutes } from './modules/people/routes.ts';
+import { createPeopleService } from './modules/people/service.ts';
+import { safetyRoutes } from './modules/safety/routes.ts';
+import { createSafetyService } from './modules/safety/service.ts';
 import { createCompanyRepository } from './modules/companies/repository.ts';
 import { companyRoutes } from './modules/companies/routes.ts';
 import { createWorkEmailService } from './modules/companies/service.ts';
@@ -143,6 +149,11 @@ export function createApp(dependencies: AppDependencies): Express {
     now,
   });
   app.use(rideRoutes(rideService, requireAuth));
+  app.use(
+    matchingRoutes(createMatchingService({ db, rides: rideService, workEmail, now }), requireAuth),
+  );
+  app.use(safetyRoutes(createSafetyService(db), requireAuth));
+  app.use(peopleRoutes(createPeopleService(db), requireAuth));
   app.use(companyRoutes(workEmail, requireAuth));
 
   app.use(notBuiltRoutes(contract, document));

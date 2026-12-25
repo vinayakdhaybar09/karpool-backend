@@ -216,6 +216,227 @@
           "pricePerSeat": { "type": "integer", "minimum": 0 }
         }
       },
+      "Match": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "The co-rider's ride" },
+          "personId": {
+            "type": "string",
+            "description": "The co-rider: used for profile, block and report"
+          },
+          "name": {
+            "type": "string",
+            "description": "First name and last initial"
+          },
+          "company": { "type": "string" },
+          "role": { "type": "string" },
+          "rating": { "type": "number" },
+          "reviews": { "type": "integer" },
+          "tier": { "type": "string", "enum": ["gold", "platinum"] },
+          "workEmailVerified": { "type": "boolean" },
+          "lastActiveMins": { "type": "integer" },
+          "completedRides": { "type": "integer" },
+          "departAt": { "type": "string", "format": "date-time" },
+          "pricePerSeat": {
+            "type": "integer",
+            "description": "US cents. The driver's price"
+          },
+          "seats": { "type": "integer" },
+          "from": {
+            "type": "object",
+            "properties": {
+              "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "name": {
+                "type": "string",
+                "description": "Empty while only an area is sent"
+              },
+              "area": {
+                "type": "boolean",
+                "description": "true: only roughly here"
+              }
+            },
+            "required": ["latitude", "longitude", "name"],
+            "description": "The driver's open start. Never a rider's"
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "name": {
+                "type": "string",
+                "description": "Empty while only an area is sent"
+              },
+              "area": {
+                "type": "boolean",
+                "description": "true: only roughly here"
+              }
+            },
+            "required": ["latitude", "longitude", "name"],
+            "description": "The driver's open end. Never a rider's"
+          },
+          "route": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Point" },
+            "description": "The driver's open line, never a rider's"
+          },
+          "pickup": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "latitude": { "type": "number" },
+              "longitude": { "type": "number" },
+              "distanceM": {
+                "type": "number",
+                "description": "Straight-line distance in meters from your own start or end"
+              },
+              "alongM": {
+                "type": "number",
+                "description": "Meters along the driver's route, to order the stops"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Estimated time the driver gets there"
+              }
+            },
+            "required": [
+              "name",
+              "latitude",
+              "longitude",
+              "distanceM",
+              "alongM",
+              "at"
+            ]
+          },
+          "drop": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "latitude": { "type": "number" },
+              "longitude": { "type": "number" },
+              "distanceM": {
+                "type": "number",
+                "description": "Straight-line distance in meters from your own start or end"
+              },
+              "alongM": {
+                "type": "number",
+                "description": "Meters along the driver's route, to order the stops"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Estimated time the driver gets there"
+              }
+            },
+            "required": [
+              "name",
+              "latitude",
+              "longitude",
+              "distanceM",
+              "alongM",
+              "at"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "name",
+          "reviews",
+          "workEmailVerified",
+          "lastActiveMins",
+          "completedRides",
+          "departAt",
+          "pricePerSeat",
+          "seats",
+          "pickup",
+          "drop"
+        ]
+      },
+      "PoolCounts": {
+        "type": "object",
+        "properties": {
+          "car": { "type": "integer" },
+          "bike": { "type": "integer" }
+        },
+        "required": ["car", "bike"]
+      },
+      "Person": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The same id as personId on a match"
+          },
+          "name": {
+            "type": "string",
+            "description": "First name and last initial"
+          },
+          "gender": {
+            "type": "string",
+            "enum": ["female", "male", "non-binary", "undisclosed"]
+          },
+          "company": { "type": "string" },
+          "role": { "type": "string" },
+          "rating": { "type": "number" },
+          "reviews": { "type": "integer" },
+          "tier": { "type": "string", "enum": ["gold", "platinum"] },
+          "workEmailVerified": { "type": "boolean" },
+          "completedRides": { "type": "integer" },
+          "photoUrl": { "type": "string" },
+          "skills": { "type": "array", "items": { "type": "string" } },
+          "interests": { "type": "array", "items": { "type": "string" } },
+          "joinedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "name",
+          "gender",
+          "reviews",
+          "workEmailVerified",
+          "completedRides"
+        ]
+      },
+      "BlockedPerson": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "company": { "type": "string" }
+        },
+        "required": ["id", "name"]
+      },
+      "Block": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "maxLength": 100 } },
+        "required": ["id"]
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The person reported"
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["payment", "abuse", "no-show", "unsafe", "other"]
+          },
+          "details": { "type": "string", "maxLength": 500 }
+        },
+        "required": ["id", "reason"]
+      },
       "Company": {
         "type": "object",
         "properties": {
@@ -1086,6 +1307,243 @@
                   "properties": { "people": { "type": "number" } },
                   "required": ["people"]
                 }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rides/{rideId}/matches": {
+      "get": {
+        "tags": ["Matching"],
+        "summary": "People going your way",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "rideId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["car", "bike"],
+              "default": "car"
+            },
+            "required": false,
+            "name": "poolType",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Match" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rides/{rideId}/matches/pools": {
+      "get": {
+        "tags": ["Matching"],
+        "summary": "How many matches each pool type has",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "rideId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PoolCounts" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/people/{id}": {
+      "get": {
+        "tags": ["Safety"],
+        "summary": "A co-rider's profile",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Person" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blocks": {
+      "get": {
+        "tags": ["Safety"],
+        "summary": "People you have blocked",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/BlockedPerson" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Safety"],
+        "summary": "Block someone",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Block" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blocks/{id}": {
+      "delete": {
+        "tags": ["Safety"],
+        "summary": "Unblock someone",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports": {
+      "post": {
+        "tags": ["Safety"],
+        "summary": "Report someone to the safety team",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Report" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
               }
             }
           },

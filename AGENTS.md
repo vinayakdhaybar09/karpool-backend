@@ -120,7 +120,7 @@ test/                   helpers and tests that cross modules
 
 ## Commands
 
-`dev`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:seed`, `prime:grant`, `openapi` and `contract:check` (see `README.md`). Still to come: `job` and `demo`.
+`dev`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:seed` (sample people too), `prime:grant`, `openapi` and `contract:check` (see `README.md`). Still to come: `job` and `demo`.
 
 Imports use the `.ts` extension. TypeScript stays on 6.0 until `typescript-eslint` supports 7.
 

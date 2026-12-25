@@ -37,9 +37,9 @@ Used in the plan unless you say otherwise.
 
 | # | Assumption | Reason |
 |---|---|---|
-| A1 | Development and tests use two separate Neon databases | Tests wipe data. Stop the server when not working, to save free hours |
+| A1 | Development uses Neon. Tests use a local Docker database (`npm run testdb:up`); Neon's `karpool_test` still works | Tests wipe data. From Phase 4 the suite took over 25 minutes against Neon (about 300 ms a call) and takes about 5 seconds locally. Chosen by the owner on 2026-12-23. Stop the Neon server when not working, to save free hours |
 | A2 | PostgreSQL 18 on Neon and in CI | They must match, and the Neon project was created with 18 |
-| A3 | CI tests against a `postgis/postgis:18-3.6` service container | It runs on GitHub, needs no Neon password, and uses no free hours |
+| A3 | CI tests against a `postgis/postgis:18-3.6` service container (the local Docker database builds PostGIS onto `postgres:18` instead, because that image has no Apple Silicon build) | It runs on GitHub, needs no Neon password, and uses no free hours |
 | A4 | Contract changes add fields and do not remove them, and the mock keeps working | The app always runs without a server |
 | A5 | A phase may edit the app repository, only for the changes listed in that phase | Each phase ends connected to the app |
 | A6 | Ages under 18 are refused when a birth date is given | The app already does this. The field is optional |
@@ -49,10 +49,14 @@ Used in the plan unless you say otherwise.
 | A10 | Matching uses 5 km from the route and 30 minutes | First values. Tune them with real use |
 | A11 | A driver's approximate route line stays visible to riders, with 500 m hidden at both ends and no place names | Riders already see this before asking, and the map needs it. The pickup and drop are exact |
 | A12 | A rider's daily rides are seat requests by car, 1 seat | The commute form has no vehicle choice for riders |
+| A13 | The owner chose on 2026-12-23 to keep `open_line` at 500 m *along the road* from each end | On a winding street the visible line can start only about 145 m from home in a straight line. Phase 4's "never within 500 m of home" test therefore holds on a straight road and, on any road, means "never nearer than the open line's own ends". Revisit before launch: cut until the line is also a minimum straight-line distance away |
+| A14 | In matching, the pickup is the nearest point on the driver's open line to the rider's start, and the drop is the nearest point *after* it | A route that passes the same area twice (out and back) then still puts the drop after the pickup. A rider heading back along the same road is matched on the first pass, with the detour in between, until a later phase picks the better pass |
+| A15 | Matching does not yet leave out a pair with an open request between them | Requests arrive in Phase 5, which adds that filter in the same query |
+| A16 | `rating` is left out and `reviews` is 0 until Phase 6 stores ratings. A tier is never shown | Ratings show only from 3 of them |
 
-## To decide before Phase 4
+## To decide before Phase 5
 
-**How much of a route's ends to hide.** `open_line` cuts 500 m *along the road* from each end, as the app does. On a winding street that can be much less in a straight line: on the sample trip it leaves the line starting about 145 m from home. A possible fix is to cut until the line is also a minimum straight-line distance from the start and end.
+Nothing yet.
 
 ## Open questions
 

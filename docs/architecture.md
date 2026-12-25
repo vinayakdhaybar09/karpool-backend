@@ -107,7 +107,7 @@ Input: one of your rides. Output: rides of the opposite kind.
 4. **Right time:** the driver reaches the pickup within 30 minutes of the rider's time.
 5. **Pickup and drop:** the nearest points on `open_line` (`ST_ClosestPoint`). Names come from the road names saved with the route. `at` is the departure plus the share of the route's duration.
 
-The distances and times are constants in one file. The app sorts. Bike matches require both people to have a verified work email.
+The distances and times are constants in `src/modules/matching/limits.ts`. The app sorts. The drop is the nearest point on what is left of the open line after the pickup, so a route that passes the same area twice still gives a drop after its pickup. Matches do not yet leave out a pair with an open request between them; Phase 5 adds that. Bike matches require both people to have a verified work email.
 
 **What each person sees**
 

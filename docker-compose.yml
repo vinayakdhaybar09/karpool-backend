@@ -1,0 +1,24 @@
+# A throwaway database for tests only. Development still uses Neon.
+#   npm run testdb:up      start it
+#   npm run testdb:down    stop it (the data stays until `npm run testdb:reset`)
+services:
+  testdb:
+    build: ./docker
+    # fsync off: faster, and fine for data that tests wipe anyway.
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    environment:
+      POSTGRES_USER: karpool
+      POSTGRES_PASSWORD: karpool-local-test-only
+      POSTGRES_DB: karpool_test
+    # Only this Mac can reach it.
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - testdb:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U karpool -d karpool_test']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  testdb:

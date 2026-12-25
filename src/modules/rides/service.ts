@@ -164,6 +164,15 @@ export function createRideService(deps: RideDependencies) {
   }
 
   return {
+    /** One of your own open rides, for matching. Anything else is "no longer exists". */
+    async open(userId: string, id: string) {
+      const row = await ownRide(userId, id);
+      if (row.status !== 'upcoming' || row.startedAt) {
+        throw new HttpError(404, 'This ride no longer exists.');
+      }
+      return { id: row.id, kind: row.kind, poolType: row.poolType, seatsLeft: row.seatsLeft };
+    },
+
     async list(userId: string, status: 'upcoming' | 'completed' | 'expired') {
       const rows = await db
         .select()

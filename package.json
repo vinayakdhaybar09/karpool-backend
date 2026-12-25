@@ -46,6 +46,9 @@
     "openapi": "tsx scripts/openapi.ts",
     "contract:check": "tsx scripts/contract-check.ts",
     "db:seed": "tsx src/db/seed.ts",
-    "prime:grant": "tsx src/db/grant-prime.ts"
+    "prime:grant": "tsx src/db/grant-prime.ts",
+    "testdb:up": "docker compose up -d --build --wait testdb",
+    "testdb:down": "docker compose stop testdb",
+    "testdb:reset": "docker compose down -v"
   }
 }
