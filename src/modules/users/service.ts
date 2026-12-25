@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import type { Orm } from '../../db/client.ts';
 import { removeTravel } from '../rides/repository.ts';
 import { HttpError } from '../../http/errors.ts';
@@ -5,6 +6,7 @@ import { createSessionRepository } from '../auth/repository.ts';
 import { createCodeStore } from '../auth/codes.ts';
 import { createCommuteService } from '../commutes/service.ts';
 import { createCompanyRepository } from '../companies/repository.ts';
+import { ratingColumns, shownRating } from '../ratings/stats.ts';
 import { latestBirthDate, type Details, type DetailsPatch } from './details.ts';
 import { createUserRepository, type UserChange, type UserRow } from './repository.ts';
 import type { ProfileUpdate, UserResponse } from './schemas.ts';
@@ -16,6 +18,8 @@ export interface UserHooks {
   /** Tells co-riders, frees their seats, and refuses during a ride. */
   closeTravel(tx: Orm, userId: string): Promise<void>;
   vehicleInUse(tx: Orm, userId: string, type: 'car' | 'bike'): Promise<boolean>;
+  /** After the role or a vehicle changed: daily rides may now be possible, or no longer. */
+  changed?(userId: string): Promise<void>;
 }
 
 export function createUserService(db: Orm, now: () => Date, secret: string, hooks?: UserHooks) {
@@ -76,14 +80,27 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
       : { companyId: null, companyName: name };
   }
 
+  /** What riders see of you: completed rides, and a rating only from the third one. */
+  async function reputation(userId: string) {
+    const result = await db.execute(sql`select
+      (select count(*)::int from rides x where x.user_id = ${userId}::uuid and x.status = 'completed') as completed,
+      ${ratingColumns(sql`${userId}::uuid`)}`);
+    const row = result.rows[0] as { completed: number; reviews: number; rating_avg: number | null };
+    return {
+      completedRides: Number(row.completed),
+      ...shownRating(Number(row.reviews), row.rating_avg),
+    };
+  }
+
   /** Everything the owner sees about themselves. Never use it for another person. */
   async function response(userId: string): Promise<UserResponse> {
     const user = await repository.findActive(userId);
     if (!user) throw new HttpError(401, 'Please sign in again.');
-    const [own, commute, verified] = await Promise.all([
+    const [own, commute, verified, stats] = await Promise.all([
       details(userId),
       commutes.find(userId),
       companies.hasWorkEmail(userId),
+      reputation(userId),
     ]);
     return {
       id: user.id,
@@ -96,6 +113,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
       companyId: user.companyId,
       companyName: user.companyName,
       joinedAt: user.createdAt.toISOString(),
+      ...stats,
       // The app reads a missing commute as "onboarding is not finished".
       commute: user.firstName && user.commuteRole ? commute : undefined,
       details: own,
@@ -143,6 +161,8 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
         // The tick belongs to the company it was earned for.
         if (company) await createCompanyRepository(tx).removeWorkEmail(user.id);
       });
+      // A new company takes the work email tick away, which a motorcycle needs.
+      if (commuteRole !== undefined || company) await hooks?.changed?.(user.id);
       return response(user.id);
     },
 
@@ -194,6 +214,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
           );
         }
       });
+      if (vehicles) await hooks?.changed?.(userId);
     },
 
     async deleteAccount(user: UserRow): Promise<void> {

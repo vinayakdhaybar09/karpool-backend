@@ -25,7 +25,8 @@ const stored = ({ id, name, address, latitude, longitude }: StoredPlace): Stored
   longitude,
 });
 
-export function createCommuteService(db: Orm) {
+/** `onChange` posts the person's daily rides right after a save. */
+export function createCommuteService(db: Orm, onChange?: (userId: string) => Promise<void>) {
   const find = async (userId: string): Promise<Commute | undefined> => {
     const [row] = await db.select().from(commutes).where(eq(commutes.userId, userId));
     if (!row) return undefined;
@@ -67,6 +68,7 @@ export function createCommuteService(db: Orm) {
         .insert(commutes)
         .values({ userId, ...value })
         .onConflictDoUpdate({ target: commutes.userId, set: { ...value, updatedAt: new Date() } });
+      await onChange?.(userId);
       return (await find(userId))!;
     },
 

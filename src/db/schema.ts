@@ -1,6 +1,7 @@
 // Change tables only through a new migration: npm run db:generate.
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -391,4 +392,51 @@ export const notifications = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('notifications_user').on(t.userId, t.createdAt)],
+);
+
+/**
+ * What one person answered about another after a ride. `stars` is null for "We didn't ride",
+ * which counts as answered but is not a rating. Who gave a rating is never sent to anyone.
+ */
+export const ratings = pgTable(
+  'ratings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requestId: uuid('request_id')
+      .notNull()
+      .references(() => rideRequests.id, { onDelete: 'cascade' }),
+    raterId: uuid('rater_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    rateeId: uuid('ratee_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    stars: integer('stars'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('ratings_one_per_person_per_request').on(t.requestId, t.raterId),
+    index('ratings_ratee').on(t.rateeId),
+    check('ratings_stars_range', sql`${t.stars} is null or ${t.stars} between 1 and 5`),
+  ],
+);
+
+/**
+ * The road for one direction of a daily commute, fetched once and reused every day.
+ * `key` changes when the two ends or the vehicle type change, and then the row is replaced.
+ */
+export const commuteRoutes = pgTable(
+  'commute_routes',
+  {
+    userId: owner(),
+    leg: text('leg', { enum: ['morning', 'evening'] }).notNull(),
+    key: text('key').notNull(),
+    line: geographyLine('line').notNull(),
+    distanceM: integer('distance_m').notNull(),
+    durationS: integer('duration_s').notNull(),
+    via: text('via').notNull(),
+    roads: jsonb('roads').$type<RoadStep[]>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.leg] })],
 );

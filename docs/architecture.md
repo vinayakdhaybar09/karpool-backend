@@ -191,6 +191,8 @@ Jobs must be safe to run twice.
 - The road line is fetched once per direction and reused. If the map service fails, the job tries again later and never invents a line.
 - Unused ones are deleted when they expire, so they do not fill "Rides that didn't happen".
 
+**How it is built (Phase 6).** Each job is a plain function in `src/jobs/index.ts` that returns counts, so tests and `npm run job` call it directly. `src/worker.ts` hands them to pg-boss (schema `pgboss`, one queue per job, policy `exclusive` so a slow run never piles up, two retries). Starting a ride, ending it and the closing job all lock the driver's ride and every confirmed rider's ride in id order and read the seats again under the lock, so ending by hand at the moment the job runs closes the trip once. Ratings are in `ratings` (one row per person per request, `stars` null for "We didn't ride"); the average is shown from the third rating (A23). Each direction's road is kept in `commute_routes` and reused until the two ends change.
+
 **Neon.** pg-boss polls the database, which stops Neon's free plan from sleeping: 100 compute hours a month at the smallest size (0.25) is about 400 hours, or 17 days of non-stop use. Development uses Neon too, so stop the server when you are not working on it. pg-boss and migrations use Neon's direct connection; the API uses the pooled one.
 
 ## 10. Chat

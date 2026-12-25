@@ -1,6 +1,6 @@
 # Backend plan
 
-**Status: Phase 5 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
+**Status: Phase 6 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
 
 | # | Phase | Needs an account? | Status |
 |---|---|---|---|
@@ -10,7 +10,7 @@
 | 3 | [Places, routes, rides and access](#phase-3-places-routes-rides-and-access) | No (your existing OpenRouteService key is optional) | Done |
 | 4 | [Matching and safety](#phase-4-matching-and-safety) | No | Done |
 | 5 | [Requests, seats and notifications](#phase-5-requests-seats-and-notifications) | No | Done |
-| 6 | [Ride day: start, end, ratings and daily rides](#phase-6-ride-day) | No | Not started |
+| 6 | [Ride day: start, end, ratings and daily rides](#phase-6-ride-day) | No | Done |
 | 7 | [Chat](#phase-7-chat) | No | Not started |
 | 8 | [Buying Prime and referrals, with test payments](#phase-8-buying-prime-and-referrals) | No | Not started |
 | 9 | [Photos on local storage](#phase-9-photos-on-local-storage) | No | Not started |
@@ -507,6 +507,8 @@ steps and wait.
 **App changes**
 - Show your own rating in "How riders see you" (K6).
 - Riders' daily rides: the mock posts them too, and the commute text and Prime button are the same for both roles (F1, F2).
+
+**What was built.** Everything above, plus: `npm run job -- <name> [--at <time>]` runs one background job by hand, `npm run worker` runs the jobs alone, and `npm run demo` gains `leave-now`, `start`, `end`, `rate` and `history`. Jobs run inside the server by default (`JOBS_IN_SERVER=true`). The app shows your own rating, riders get daily rides in the mock, and the commute text and Prime button are the same for both roles. Decisions A23 to A28 are in `docs/decisions.md`.
 
 **How to test**
 1. Save a driver's commute: rides for the chosen days in the next 7 appear in My rides at once. Turn off the morning: those go away. Do the same as a rider: seat requests appear.

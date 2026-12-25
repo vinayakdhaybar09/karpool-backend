@@ -35,6 +35,13 @@ import { requestRoutes } from './modules/requests/routes.ts';
 import { createRequestService, type RequestService } from './modules/requests/service.ts';
 import type { PushSender } from './providers/push/index.ts';
 import { createLocalPush } from './providers/push/local.ts';
+import { createJobs, type Jobs } from './jobs/index.ts';
+import { createMatchAlerts } from './modules/matching/alerts.ts';
+import { ratingRoutes } from './modules/ratings/routes.ts';
+import { createRatingService } from './modules/ratings/service.ts';
+import { createDailyRides, type DailyRides } from './modules/rides/daily.ts';
+import { tripRoutes } from './modules/requests/trip-routes.ts';
+import { createTripService } from './modules/requests/trips.ts';
 import { createCompanyRepository } from './modules/companies/repository.ts';
 import { companyRoutes } from './modules/companies/routes.ts';
 import { createWorkEmailService } from './modules/companies/service.ts';
@@ -76,11 +83,22 @@ export interface AppDependencies {
   push?: PushSender;
 }
 
-export function createApp(dependencies: AppDependencies): Express {
+/** The app, and the background jobs built from the same services (see src/worker.ts). */
+export type KarpoolApp = Express & { locals: { jobs: Jobs } };
+
+export function createApp(dependencies: AppDependencies): KarpoolApp {
   const { config, logger, db, pingDatabase, now = () => new Date() } = dependencies;
   // Requests need rides, and rides and accounts must tell requests when they change.
   // These stand in until the request service exists, a few lines below.
-  const late: { requests?: RequestService } = {};
+  const late: { requests?: RequestService; daily?: DailyRides } = {};
+  // Daily rides are posted right after a change. If the map service is down they wait for the hourly job.
+  const postDaily = async (userId: string) => {
+    try {
+      await late.daily?.sync(userId);
+    } catch (error) {
+      logger.warn({ errorName: (error as Error).name }, 'Daily rides were not posted');
+    }
+  };
   const requestsNow = () => {
     if (!late.requests) throw new Error('Requests are not ready yet.');
     return late.requests;
@@ -88,6 +106,7 @@ export function createApp(dependencies: AppDependencies): Express {
   const users = createUserService(db, now, config.JWT_SECRET, {
     closeTravel: (tx, userId) => requestsNow().closeTravel(tx, userId),
     vehicleInUse: (tx, userId, type) => requestsNow().vehicleInUse(tx, userId, type),
+    changed: postDaily,
   });
   const app = express();
   app.use(requestLogger(logger));
@@ -127,7 +146,7 @@ export function createApp(dependencies: AppDependencies): Express {
   const requireAuth = createRequireAuth(auth);
   app.use(authRoutes(auth, requireAuth));
   app.use(userRoutes(users, requireAuth));
-  const commutes = createCommuteService(db);
+  const commutes = createCommuteService(db, postDaily);
   app.use(commuteRoutes(commutes, requireAuth));
 
   const ors = config.ORS_API_KEY && {
@@ -137,15 +156,16 @@ export function createApp(dependencies: AppDependencies): Express {
   if (!ors && config.NODE_ENV === 'production') {
     throw new Error('ORS_API_KEY is needed in production.');
   }
+  const routing = dependencies.routing ?? (ors ? createOrsRouting(ors) : createLocalRouting());
   const places = createPlacesService({
     db,
-    routing: dependencies.routing ?? (ors ? createOrsRouting(ors) : createLocalRouting()),
+    routing,
     places: dependencies.places ?? (ors ? createOrsPlaces(ors) : createLocalPlaces()),
     commutes,
     limiter,
     now,
   });
-  const prime = createPrimeService(db, now);
+  const prime = createPrimeService(db, now, postDaily);
   app.use(placeRoutes(places, requireAuth));
   app.use(primeRoutes(prime, requireAuth));
   const workEmail = createWorkEmailService({
@@ -156,6 +176,7 @@ export function createApp(dependencies: AppDependencies): Express {
     limiter,
     now,
     fixedCode: config.DEV_OTP_CODE,
+    onVerified: postDaily,
   });
   const rideService = createRideService({
     db,
@@ -185,7 +206,26 @@ export function createApp(dependencies: AppDependencies): Express {
     notifications,
     now,
   });
+  const trips = createTripService({ db, rides: rideService, notifications, now });
+  late.daily = createDailyRides({
+    db,
+    routing,
+    prime,
+    users,
+    workEmail,
+    hooks: { affected: (rideId) => requestsNow().hooks.affected(rideId) },
+    now,
+  });
+  app.locals.jobs = createJobs({
+    db,
+    daily: late.daily,
+    trips,
+    alerts: createMatchAlerts({ db, notifications, now }),
+    now,
+  });
   app.use(rideRoutes(rideService, requireAuth));
+  app.use(tripRoutes(trips, requireAuth));
+  app.use(ratingRoutes(createRatingService(db, now), requireAuth));
   app.use(matchingRoutes(matching, requireAuth));
   app.use(requestRoutes(late.requests, requireAuth));
   app.use(notificationRoutes(notifications, requireAuth, now));
@@ -197,5 +237,5 @@ export function createApp(dependencies: AppDependencies): Express {
 
   app.use(notFound);
   app.use(errorHandler);
-  return app;
+  return app as KarpoolApp;
 }

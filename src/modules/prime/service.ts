@@ -6,7 +6,12 @@ import { HttpError } from '../../http/errors.ts';
 export const NEEDS_PRIME = 'Get Prime to post, request and accept rides.';
 const WEEK = 7 * 24 * 3_600_000;
 
-export function createPrimeService(db: Orm, now: () => Date) {
+/** `onGranted` posts the person's daily rides as soon as they have Prime. */
+export function createPrimeService(
+  db: Orm,
+  now: () => Date,
+  onGranted?: (userId: string) => Promise<void>,
+) {
   /** The Prime time that ends last and has not ended. */
   async function latest(userId: string) {
     const [row] = await db
@@ -74,6 +79,7 @@ export function createPrimeService(db: Orm, now: () => Date) {
       const startsAt = current ? current.endsAt : now();
       const endsAt = new Date(startsAt.getTime() + plan.weeks * WEEK);
       await db.insert(entitlements).values({ userId, planId, startsAt, endsAt, source });
+      await onGranted?.(userId);
       return endsAt;
     },
   };

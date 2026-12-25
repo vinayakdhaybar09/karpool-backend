@@ -10,6 +10,7 @@ import type { NotificationService } from '../notifications/service.ts';
 import type { PrimeService } from '../prime/service.ts';
 import type { RideHooks, RideRow, RideService } from '../rides/service.ts';
 import type { UserService } from '../users/service.ts';
+import { lockRides, transact as runTransaction } from '../../db/locks.ts';
 import { listFor, peopleFor } from './repository.ts';
 import type { RidePerson, RideRequest } from './schemas.ts';
 import type { Role } from './view.ts';
@@ -31,44 +32,10 @@ const gone = () => new HttpError(404, 'This request no longer exists.');
 const unavailable = () => new HttpError(404, 'This ride is no longer available.');
 const ACTIVE = ['waiting', 'accepted'] as const;
 
-/** Postgres gave up one of two transactions that wanted the same rows. Safe to run again. */
-function isDeadlock(error: unknown): boolean {
-  const code = (e: unknown) => (e as { code?: string } | undefined)?.code;
-  return ['40P01', '40001'].includes(
-    code(error) ?? code((error as Error | undefined)?.cause) ?? '',
-  );
-}
-
 export function createRequestService(deps: RequestDependencies) {
   const { db, prime, users: userService, workEmail, rides: rideService, now } = deps;
 
-  async function transact<T>(run: (tx: Orm) => Promise<T>): Promise<T> {
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        return await db.transaction(run);
-      } catch (error) {
-        if (attempt < 2 && isDeadlock(error)) continue;
-        throw error;
-      }
-    }
-  }
-
-  /**
-   * Locks rides, always in id order, so two people acting on the same pair of rides at once
-   * wait for each other instead of both winning.
-   *
-   * "No key update", not "update": storing a notification checks the ride it points to, and that
-   * check must not wait for a ride someone else has locked, or two accepts can wait for each other.
-   */
-  async function lockRides(tx: Orm, ids: string[]): Promise<Map<string, RideRow>> {
-    const rows = await tx
-      .select()
-      .from(rides)
-      .where(inArray(rides.id, [...new Set(ids)]))
-      .orderBy(rides.id)
-      .for('no key update');
-    return new Map(rows.map((r) => [r.id, r]));
-  }
+  const transact = <T>(run: (tx: Orm) => Promise<T>) => runTransaction(db, run);
 
   async function nameOf(tx: Orm, userId: string): Promise<string> {
     const [row] = await tx

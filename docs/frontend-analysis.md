@@ -62,7 +62,7 @@ Everything here adds to the contract. Nothing is removed, so the mock keeps work
 | K3 | `POST /routes`, `POST /places/reverse`, and `lat` and `lon` on `GET /places/search` | The app calls OpenRouteService itself, with the key readable inside it | 3, done |
 | K4 | `routeToken` when posting or editing a ride; `distanceM` on a ride | The app sends its own line. The server must use its own to limit the price | 3, done |
 | K5 | Notification kind `changed` | Edit ride promises "They will be told about the change", but no kind exists. The app already shows a bell for a kind it does not know | 5 |
-| K6 | `rating`, `reviews` and `completedRides` on `GET /users/me` | "How riders see you" always shows "New" and "0 reviews" (`PreviewTab.tsx`) | 6 |
+| K6 | **Done in Phase 6.** `rating`, `reviews` and `completedRides` on `GET /users/me` | "How riders see you" always shows "New" and "0 reviews" (`PreviewTab.tsx`) | 6 |
 | K7 | `clientId` on a message, `before` and `limit` on messages, `POST /conversations/{id}/read`, a WebSocket | Safe retries, long chats, no polling | 7 |
 | K8 | `GET /transactions` | The Transactions screen can only show the current plan | 8 |
 | K9 | `tax` in a quote may be `null`, shown as "Added at checkout" | Sales tax depends on an address the app never asks for. Stripe asks for it on its page | 8 |
@@ -113,8 +113,8 @@ Pickup is "the point on the driver's route nearest the rider's start". If the ri
 
 | # | Problem | Where | Fix | Phase |
 |---|---|---|---|---|
-| F1 | A **rider's** commute does nothing. Home says "Rides show up here the day before they leave", and there are two switches, but only drivers' rides are posted | `CommuteSet.tsx`, `CommuteTab.tsx` | Post them for riders too, as seat requests. Same text and Prime button for both roles | 6 |
-| F2 | "The day before" is wrong for drivers too: rides are posted 7 days ahead | `CommuteSet.tsx` | Change the text | 6 |
+| F1 | A **rider's** commute does nothing. Home says "Rides show up here the day before they leave", and there are two switches, but only drivers' rides are posted | `CommuteSet.tsx`, `CommuteTab.tsx` | Post them for riders too, as seat requests. Same text and Prime button for both roles | 6, done |
+| F2 | "The day before" is wrong for drivers too: rides are posted 7 days ahead | `CommuteSet.tsx` | Change the text | 6, done |
 | F3 | A refused cancel always says "Try again in a moment", hiding the reason | `RideActionsSheet.tsx` | Show the server's message | 3, done |
 | F4 | Choosing another company after verifying still shows the tick | `WorkEmailScreen.tsx` | Solved by K2 (done in Phase 2) | 2 |
 | F5 | "Bike" is still used for motorcycle, with a bicycle icon | `VehiclesScreen.tsx`, `VehicleScreen.tsx` | Text and icon | 9 |

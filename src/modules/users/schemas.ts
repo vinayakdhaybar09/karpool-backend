@@ -38,6 +38,9 @@ export const userSchema = z
     companyId: z.string().nullable().optional(),
     companyName: z.string().nullable().optional(),
     joinedAt: z.iso.datetime().optional(),
+    rating: z.number().optional().describe('Only from the third rating, as riders see it'),
+    reviews: z.number().int().optional(),
+    completedRides: z.number().int().optional(),
     commute: commuteSchema.optional(),
     details: detailsSchema.partial().optional(),
   })

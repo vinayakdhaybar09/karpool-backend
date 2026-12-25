@@ -4,6 +4,7 @@ import type { Orm } from '../../db/client.ts';
 import { blocks, profiles, rides, users, workEmails } from '../../db/schema.ts';
 import { shortName } from '../../lib/names.ts';
 import { HttpError } from '../../http/errors.ts';
+import { ratingColumns, shownRating } from '../ratings/stats.ts';
 import type { Person } from './schemas.ts';
 
 export function createPeopleService(db: Orm) {
@@ -40,6 +41,10 @@ export function createPeopleService(db: Orm) {
         .select({ n: count() })
         .from(rides)
         .where(and(eq(rides.userId, id), eq(rides.status, 'completed')));
+      const [stats] = (await db.execute(sql`select ${ratingColumns(sql`${id}::uuid`)}`)).rows as {
+        reviews: number;
+        rating_avg: number | null;
+      }[];
       const { user } = row;
       return {
         id: user.id,
@@ -47,8 +52,8 @@ export function createPeopleService(db: Orm) {
         gender: user.gender ?? 'undisclosed',
         company: user.companyName || undefined,
         role: row.designation || undefined,
-        // Ratings arrive in Phase 6, and show only from 3 of them.
-        reviews: 0,
+        // Shown only from the third rating.
+        ...shownRating(Number(stats?.reviews ?? 0), stats?.rating_avg ?? null),
         workEmailVerified: row.verified,
         completedRides: done?.n ?? 0,
         skills: row.skills?.length ? row.skills : undefined,

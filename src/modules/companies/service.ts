@@ -23,6 +23,8 @@ export interface WorkEmailDependencies {
   limiter: RateLimiter;
   now: () => Date;
   fixedCode?: string;
+  /** Posts the person's daily rides: a motorcycle needs a verified work email. */
+  onVerified?: (userId: string) => Promise<void>;
 }
 
 /** A code is tied to the person and the address, so nobody else's request can replace it. */
@@ -68,6 +70,7 @@ export function createWorkEmailService(deps: WorkEmailDependencies) {
       if (!company) throw new Error('The company was not saved.');
       await repository.saveWorkEmail(userId, email, company.id, now());
       await users.setCompany(userId, { companyId: company.id, companyName: company.name });
+      await deps.onVerified?.(userId);
       return { verified: true, companyName: company.name };
     },
   };

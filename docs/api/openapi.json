@@ -567,6 +567,18 @@
         },
         "required": ["requestId", "match", "canRate"]
       },
+      "Rating": {
+        "type": "object",
+        "properties": {
+          "stars": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 5,
+            "description": "null: we did not ride together"
+          }
+        },
+        "required": ["stars"]
+      },
       "Company": {
         "type": "object",
         "properties": {
@@ -591,6 +603,12 @@
           "companyId": { "type": ["string", "null"] },
           "companyName": { "type": ["string", "null"] },
           "joinedAt": { "type": "string", "format": "date-time" },
+          "rating": {
+            "type": "number",
+            "description": "Only from the third rating, as riders see it"
+          },
+          "reviews": { "type": "integer" },
+          "completedRides": { "type": "integer" },
           "commute": { "$ref": "#/components/schemas/Commute" },
           "details": {
             "type": "object",
@@ -1964,6 +1982,113 @@
                   "type": "array",
                   "items": { "$ref": "#/components/schemas/RidePerson" }
                 }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ride-requests/{id}/rating": {
+      "post": {
+        "tags": ["Ride day"],
+        "summary": "Rate the other person on a ride you shared, or say you did not ride together",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Rating" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rides/{id}/start": {
+      "post": {
+        "tags": ["Ride day"],
+        "summary": "The driver starts the ride",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rides/{id}/end": {
+      "post": {
+        "tags": ["Ride day"],
+        "summary": "The driver ends the ride",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
               }
             }
           },

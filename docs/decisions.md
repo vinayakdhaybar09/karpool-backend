@@ -59,6 +59,12 @@ Used in the plan unless you say otherwise.
 | A20 | Notifications are stored in the same transaction as the change, so a rolled-back change leaves none. Push is only logged until Phase 13, when it will send after the transaction ends | Avoids telling people about something that did not happen |
 | A21 | A person cannot give up or remove a seat once the driver's departure time has passed, and a ride cannot be cancelled after departure with someone confirmed | "Until the ride leaves" in the contract and the plan |
 | A22 | The saved pickup and drop are fixed when a request is sent, and updated only when an edit keeps the trips fitting | Both people must keep seeing what was agreed |
+| A23 | A profile shows how many ratings a person has, and their average only from the third. "We didn't ride" is an answer but not a rating. Nobody ever sees who gave which rating | One or two stars would reveal who gave them |
+| A24 | A ride nobody started closes 2 hours after it was due to leave, and one that started closes 2 hours after it started. It is `completed` if someone was confirmed, otherwise `expired`. It is closed at that time, not when the job ran | Matches the app's `AUTO_END_HOURS`, and keeps history honest |
+| A25 | A daily ride nobody joined is deleted when it expires, so "Rides that didn't happen" is not filled with them | The app's mock does the same |
+| A26 | The reminder goes out an hour before each person's own departure (a rider's pickup time can be later than the driver's departure) | The rider's ride has its own time |
+| A27 | "New match" goes to the person whose ride fits a newly posted one, at most once a day per ride. It runs every 5 minutes and looks at rides posted in the last 15 | Daily rides are posted in bulk (A8) |
+| A28 | The jobs run inside the server by default. Set `JOBS_IN_SERVER=false` and run `npm run worker` to run them alone. pg-boss uses its own schema, `pgboss`, and the direct database link. On Neon, a running server keeps the database awake (see architecture.md section 9) | One process is simplest while developing |
 
 ## To decide before Phase 5
 
