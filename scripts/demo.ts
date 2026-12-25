@@ -19,6 +19,7 @@ import { createTokens } from '../src/modules/auth/tokens.ts';
  *   npm run demo -- start       the sample driver of your confirmed ride starts it
  *   npm run demo -- end         the sample driver ends it
  *   npm run demo -- rate [1-5]  sample people rate you on rides you finished (or "none": we did not ride)
+ *   npm run demo -- write [text]  a sample person you have a request with writes to you in chat
  *   npm run demo -- history     adds three finished, rated sample rides to your history, so that your
  *                               own rating shows (it appears from the third)
  *
@@ -38,6 +39,7 @@ const COMMANDS = [
   'end',
   'rate',
   'history',
+  'write',
 ] as const;
 type Command = (typeof COMMANDS)[number];
 
@@ -209,6 +211,30 @@ try {
         ? `${rated} sample ${rated === 1 ? 'person' : 'people'} rated you. Check your profile.`
         : 'No sample person has a finished ride with you that they can still rate.',
     );
+  } else if (command === 'write') {
+    const text =
+      process.argv.slice(3).join(' ').trim() || 'Hi! I will be there a few minutes early.';
+    const target = (await theirRequests()).find((r) =>
+      ['waiting', 'accepted'].includes(r.request.status),
+    );
+    if (!target) {
+      console.log('No sample person has an open request with you. Run request first.');
+    } else {
+      // Opens the chat if there is none, then writes in it.
+      const chat = await api('POST', '/conversations', target.token, {
+        rideId: target.rideId,
+        matchId: mine.id,
+      });
+      const sent =
+        chat.status === 200
+          ? await api('POST', `/conversations/${chat.body.id}/messages`, target.token, { text })
+          : chat;
+      console.log(
+        sent.status === 200
+          ? 'A sample person wrote to you. Check your chats.'
+          : `That was refused: ${sent.body.message}`,
+      );
+    }
   } else if (command === 'history') {
     // Three finished rides, one with each of three sample people, each rating you.
     const sampleIds = people.map((p) => p.id).slice(0, 3);

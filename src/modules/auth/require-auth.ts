@@ -6,6 +6,8 @@ import type { AuthService } from './service.ts';
 export interface SignedIn {
   sessionId: string;
   user: UserRow;
+  /** When the access token used for this call stops working. */
+  expiresAt: Date;
 }
 
 export function createRequireAuth(auth: AuthService): RequestHandler {

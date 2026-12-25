@@ -26,6 +26,8 @@ export interface AuthDependencies {
   tokens: Tokens;
   limiter: RateLimiter;
   now: () => Date;
+  /** A session ended, by signing out or a reused refresh token. Open sockets of it close. */
+  sessionEnded?: (sessionId: string) => void;
 }
 
 const sessionOver = () => new HttpError(401, 'Please sign in again.');
@@ -71,6 +73,7 @@ export function createAuthService(deps: AuthDependencies) {
       const hash = tokens.hash(refreshToken);
       const next = tokens.nextRefresh(refreshToken);
 
+      let reused = false;
       // Returns nothing instead of throwing, so that a revocation is not rolled back.
       const userId = await sessions.locked(sessionId, async (session, update) => {
         if (!session || session.revokedAt || session.expiresAt <= now()) return undefined;
@@ -91,15 +94,18 @@ export function createAuthService(deps: AuthDependencies) {
         if (repeated) return session.userId;
         // An old token was used again: someone else may hold a copy.
         await update({ revokedAt: now() });
+        reused = true;
         return undefined;
       });
 
+      if (reused) deps.sessionEnded?.(sessionId);
       if (!userId || !(await users.active(userId))) throw sessionOver();
       return { token: await tokens.signAccess({ userId, sessionId }), refreshToken: next };
     },
 
     async signOut(sessionId: string) {
       await sessions.revoke(sessionId, now());
+      deps.sessionEnded?.(sessionId);
     },
 
     /** The session and user behind an access token, or 401. */
@@ -110,7 +116,7 @@ export function createAuthService(deps: AuthDependencies) {
       if (!session || session.revokedAt || session.expiresAt <= now()) throw sessionOver();
       const user = await users.active(claims.userId);
       if (!user) throw sessionOver();
-      return { sessionId: session.id, user };
+      return { sessionId: session.id, user, expiresAt: claims.expiresAt };
     },
   };
 }

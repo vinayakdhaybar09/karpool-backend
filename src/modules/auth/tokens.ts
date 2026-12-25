@@ -6,6 +6,10 @@ export interface AccessClaims {
   sessionId: string;
 }
 
+export interface AccessRead extends AccessClaims {
+  expiresAt: Date;
+}
+
 export function createTokens(secret: string, accessMinutes: number, now: () => Date) {
   const key = new TextEncoder().encode(secret);
   const seconds = () => Math.floor(now().getTime() / 1000);
@@ -19,14 +23,18 @@ export function createTokens(secret: string, accessMinutes: number, now: () => D
         .sign(key);
     },
 
-    async readAccess(token: string): Promise<AccessClaims | undefined> {
+    async readAccess(token: string): Promise<AccessRead | undefined> {
       try {
         const { payload } = await jwtVerify(token, key, {
           algorithms: ['HS256'],
           currentDate: now(),
           requiredClaims: ['sub', 'sid', 'exp'],
         });
-        return { userId: payload.sub as string, sessionId: payload.sid as string };
+        return {
+          userId: payload.sub as string,
+          sessionId: payload.sid as string,
+          expiresAt: new Date((payload.exp as number) * 1000),
+        };
       } catch {
         return undefined;
       }

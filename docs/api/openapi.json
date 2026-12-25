@@ -567,6 +567,82 @@
         },
         "required": ["requestId", "match", "canRate"]
       },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "personId": {
+            "type": "string",
+            "description": "The co-rider the chat is with"
+          },
+          "canSend": {
+            "type": "boolean",
+            "description": "true with a waiting request, or a shared ride that is upcoming or ended under 7 days ago"
+          },
+          "name": { "type": "string" },
+          "company": { "type": "string" },
+          "role": { "type": "string" },
+          "gender": {
+            "type": "string",
+            "enum": ["female", "male", "non-binary", "undisclosed"]
+          },
+          "workEmailVerified": { "type": "boolean" },
+          "context": {
+            "type": "string",
+            "description": "Which ride it is about"
+          },
+          "lastMessage": { "type": "string" },
+          "lastAt": { "type": "string", "format": "date-time" },
+          "unread": { "type": "integer" }
+        },
+        "required": [
+          "id",
+          "personId",
+          "canSend",
+          "name",
+          "gender",
+          "workEmailVerified",
+          "context",
+          "lastMessage",
+          "lastAt",
+          "unread"
+        ]
+      },
+      "StartConversation": {
+        "type": "object",
+        "properties": {
+          "rideId": { "type": "string", "maxLength": 100 },
+          "matchId": { "type": "string", "maxLength": 100 }
+        },
+        "required": ["rideId", "matchId"]
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "conversationId": { "type": "string" },
+          "mine": {
+            "type": "boolean",
+            "description": "true when the signed-in user wrote it"
+          },
+          "text": { "type": "string", "maxLength": 1000 },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "conversationId", "mine", "text", "createdAt"]
+      },
+      "SendMessage": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Chosen by the app. Sending the same one again returns the first message"
+          }
+        },
+        "required": ["text"]
+      },
       "Rating": {
         "type": "object",
         "properties": {
@@ -1982,6 +2058,185 @@
                   "type": "array",
                   "items": { "$ref": "#/components/schemas/RidePerson" }
                 }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations": {
+      "get": {
+        "tags": ["Chat"],
+        "summary": "Your chats, newest first, with the last message and unread count",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Conversation" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Chat"],
+        "summary": "Start a chat with a match, or return the one that exists",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StartConversation" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Conversation" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{id}/messages": {
+      "get": {
+        "tags": ["Chat"],
+        "summary": "Messages in a chat, oldest first",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": { "type": "string", "maxLength": 100 },
+            "required": false,
+            "name": "before",
+            "in": "query"
+          },
+          {
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ChatMessage" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Chat"],
+        "summary": "Send a message",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SendMessage" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ChatMessage" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{id}/read": {
+      "post": {
+        "tags": ["Chat"],
+        "summary": "Mark a chat as read",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
               }
             }
           },

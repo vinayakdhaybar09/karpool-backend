@@ -65,6 +65,11 @@ Used in the plan unless you say otherwise.
 | A26 | The reminder goes out an hour before each person's own departure (a rider's pickup time can be later than the driver's departure) | The rider's ride has its own time |
 | A27 | "New match" goes to the person whose ride fits a newly posted one, at most once a day per ride. It runs every 5 minutes and looks at rides posted in the last 15 | Daily rides are posted in bulk (A8) |
 | A28 | The jobs run inside the server by default. Set `JOBS_IN_SERVER=false` and run `npm run worker` to run them alone. pg-boss uses its own schema, `pgboss`, and the direct database link. On Neon, a running server keeps the database awake (see architecture.md section 9) | One process is simplest while developing |
+| A29 | A chat is writable with a waiting request, or with a confirmed ride that is upcoming or ended under 7 days ago. Blocking by either person closes it. Withdrawn, declined, cancelled or expired requests close it, and the chat stays readable | architecture.md section 10 |
+| A30 | The person who blocked no longer sees the chat (404). The blocked person still sees it, read-only, with the usual "closed" message. Nobody is told about a block | "Never say that someone was blocked" |
+| A31 | A person who deleted their account disappears from the other's chat list, and the chat answers 404 | Looks like they never existed, as on profiles |
+| A32 | Sending is limited to 30 messages a minute per person (429). Messages are sorted by a database sequence, not by time | A timestamp can repeat; a sequence cannot |
+| A33 | The socket carries events only. `notification.new` and `ride.changed` hold no content and go out after the transaction commits; the socket closes when the access token expires, and at once on sign-out. Events are held in memory, so a worker running in another process cannot send them until Redis or `LISTEN/NOTIFY` is added | Safe for one server, which is all there is for now |
 
 ## To decide before Phase 5
 

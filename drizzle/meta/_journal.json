@@ -50,6 +50,13 @@
       "when": 1798188682494,
       "tag": "0006_ratings_commute_routes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798191712747,
+      "tag": "0007_chat",
+      "breakpoints": true
     }
   ]
 }
