@@ -4,6 +4,7 @@ import type { StoredStop } from '../../db/schema.ts';
 import { distanceM } from '../../lib/geo.ts';
 import type { MatchRow } from '../matching/repository.ts';
 import { shapeMatch } from '../matching/service.ts';
+import { RATING_WINDOW_MS, ratingColumns } from '../ratings/stats.ts';
 import type { RideRow } from '../rides/service.ts';
 import type { RidePerson, RideRequest } from './schemas.ts';
 import { viewOf, type RequestFacts, type Role } from './view.ts';
@@ -33,6 +34,12 @@ interface Row {
   joined_at: string | Date;
   verified: boolean;
   completed: number;
+  reviews: number;
+  rating_avg: number | null;
+  offer_status: string;
+  offer_ended_at: string | Date | null;
+  answered: boolean;
+  my_stars: number | null;
   open_line: string;
   car_model: string | null;
   car_color: string | null;
@@ -56,6 +63,10 @@ async function rowsFor(db: Orm, mine: RideRow, acceptedOnly: boolean): Promise<R
       p.designation as role, p.show_phone,
       (we.user_id is not null) as verified,
       (select count(*)::int from rides x where x.user_id = c.user_id and x.status = 'completed') as completed,
+      ${ratingColumns(sql`c.user_id`)},
+      o.status as offer_status, o.ended_at as offer_ended_at,
+      exists (select 1 from ratings mine where mine.request_id = rr.id and mine.rater_id = ${mine.userId}::uuid) as answered,
+      (select mine.stars from ratings mine where mine.request_id = rr.id and mine.rater_id = ${mine.userId}::uuid) as my_stars,
       st_asgeojson(c.open_line)::text as open_line,
       v.model as car_model, v.color as car_color, v.plate as car_plate, v.state as car_state
     from ride_requests rr
@@ -99,6 +110,8 @@ function matchOf(row: Row, mine: RideRow, now: Date) {
     joinedAt: date(row.joined_at),
     verified: row.verified,
     completed: row.completed,
+    reviews: Number(row.reviews),
+    ratingAvg: row.rating_avg === null ? null : Number(row.rating_avg),
     pickLng: row.pickup.longitude,
     pickLat: row.pickup.latitude,
     dropLng: row.drop.longitude,
@@ -159,6 +172,12 @@ export async function peopleFor(db: Orm, mine: RideRow, now: Date): Promise<Ride
           },
         }
       : {}),
-    canRate: false,
+    // Owed until answered, for 7 days after the ride ended.
+    canRate:
+      row.offer_status === 'completed' &&
+      !!row.offer_ended_at &&
+      !row.answered &&
+      now.getTime() <= date(row.offer_ended_at).getTime() + RATING_WINDOW_MS,
+    ...(row.answered ? { myStars: row.my_stars } : {}),
   }));
 }

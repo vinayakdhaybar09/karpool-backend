@@ -21,14 +21,17 @@ export function createNotificationService(db: Orm, push: PushSender) {
      * Stores a notification and asks the push sender to deliver it. Pass the open transaction,
      * so a notification never outlives a change that was rolled back.
      * Push is only logged for now; Phase 13 sends it after the transaction ends.
+     * Returns false when the same notification was already stored.
      */
-    async notify(executor: Orm, n: NewNotification): Promise<void> {
+    async notify(executor: Orm, n: NewNotification): Promise<boolean> {
       const [row] = await executor
         .insert(notifications)
         .values(n)
         .onConflictDoNothing({ target: notifications.dedupeKey })
         .returning({ id: notifications.id });
-      if (row) await push.send(n.userId, { title: n.title, message: n.message, rideId: n.rideId });
+      if (!row) return false;
+      await push.send(n.userId, { title: n.title, message: n.message, rideId: n.rideId });
+      return true;
     },
 
     async list(userId: string): Promise<AppNotification[]> {

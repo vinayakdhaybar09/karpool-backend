@@ -24,6 +24,11 @@ const schema = z
     /** OpenRouteService. Without a key, sample routes and places are used. */
     ORS_API_KEY: z.string().trim().min(1).optional(),
     ORS_BASE_URL: z.url().default('https://api.heigit.org'),
+    /** Run the background jobs inside the API process. Set `false` to run them alone with `npm run worker`. */
+    JOBS_IN_SERVER: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     MIN_APP_VERSION: z
       .string()
       .regex(/^\d+\.\d+\.\d+$/, 'must look like 1.0.0')

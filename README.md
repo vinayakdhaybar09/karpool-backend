@@ -65,7 +65,9 @@ Leave `EXPO_PUBLIC_API_URL` empty to go back to the mock.
 | `npm run build`, `npm start` | Compiles to `dist/` and runs it |
 | `npm run db:generate` | Writes a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Applies migrations to the development database |
-| `npm run demo -- <request, accept, decline, withdraw, cancel, status>` | Plays a sample co-rider against the running server, so one phone can test requests (not in production). Run `db:seed` first |
+| `npm run demo -- <request, accept, decline, withdraw, cancel, status, leave-now, start, end, rate, history>` | Plays a sample co-rider against the running server, so one phone can test requests and ride day (not in production). Run `db:seed` first |
+| `npm run job -- <post-commutes, close-rides, reminders, match-alerts, clean-up> [--at 2026-12-26T10:00:00Z]` | Runs one background job once, optionally as of another time (not in production) |
+| `npm run worker` | Runs the background jobs alone. The server also runs them unless `JOBS_IN_SERVER=false` |
 | `npm run db:seed` | Adds sample companies, and four sample people with rides tomorrow (not in production). Optional times: `-- 08:30 17:45` |
 | `npm run prime:grant -- <phone> [plan]` | Gives Prime to an account: `prime-4` (default), `prime-12` or `prime-24` |
 | `npm run openapi` | Rewrites `docs/api/openapi.json` |

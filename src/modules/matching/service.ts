@@ -4,6 +4,7 @@ import { HttpError } from '../../http/errors.ts';
 import { shortName } from '../../lib/names.ts';
 import type { WorkEmailService } from '../companies/service.ts';
 import type { RideService } from '../rides/service.ts';
+import { shownRating } from '../ratings/stats.ts';
 import { findMatches, type MatchRow } from './repository.ts';
 import type { Match } from './schemas.ts';
 import { eq } from 'drizzle-orm';
@@ -59,8 +60,8 @@ export function shapeMatch(row: MatchRow, viewerNeedsSeat: boolean, now: Date): 
     name: shortName(row.firstName, row.lastName),
     company: row.company ?? undefined,
     role: row.role ?? undefined,
-    // Ratings arrive in Phase 6, and are shown only from 3 of them. A tier is never shown.
-    reviews: 0,
+    // Shown only from the third rating. A tier is never shown.
+    ...shownRating(row.reviews, row.ratingAvg),
     workEmailVerified: row.verified,
     lastActiveMins: Math.max(0, Math.round((now.getTime() - activeSince.getTime()) / 60_000)),
     completedRides: row.completed,

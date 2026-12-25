@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, isNull, notInArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { createDatabase } from '../src/db/client.ts';
 import { rides, users } from '../src/db/schema.ts';
@@ -15,12 +15,30 @@ import { createTokens } from '../src/modules/auth/tokens.ts';
  *   npm run demo -- withdraw    a sample person takes back what they sent you
  *   npm run demo -- cancel      a sample person gives up (or removes you from) a confirmed seat
  *   npm run demo -- status      shows where every request with a sample person stands
+ *   npm run demo -- leave-now   moves your ride, and the one it is confirmed with, to leave right now
+ *   npm run demo -- start       the sample driver of your confirmed ride starts it
+ *   npm run demo -- end         the sample driver ends it
+ *   npm run demo -- rate [1-5]  sample people rate you on rides you finished (or "none": we did not ride)
+ *   npm run demo -- history     adds three finished, rated sample rides to your history, so that your
+ *                               own rating shows (it appears from the third)
  *
  * It starts a short session for each sample person, then uses the same API as the app.
  * The sample people come from `npm run db:seed`. Never for production.
  */
 const SAMPLE_PHONES = ['+14155550101', '+14155550102', '+14155550103', '+14155550104'];
-const COMMANDS = ['request', 'accept', 'decline', 'withdraw', 'cancel', 'status'] as const;
+const COMMANDS = [
+  'request',
+  'accept',
+  'decline',
+  'withdraw',
+  'cancel',
+  'status',
+  'leave-now',
+  'start',
+  'end',
+  'rate',
+  'history',
+] as const;
 type Command = (typeof COMMANDS)[number];
 
 readEnvFile();
@@ -62,20 +80,40 @@ try {
     .orderBy(desc(users.lastActiveAt))
     .limit(1);
   if (!me) throw new Error('Sign in on your phone first.');
+  // The ride each command is about: a coming one, one under way (to end), or one just finished (to rate).
+  const stage =
+    { end: 'started', rate: 'completed', history: 'any' }[command as string] ?? 'coming';
   const [mine] = await db
     .select({ id: rides.id, kind: rides.kind })
     .from(rides)
     .where(
       and(
         eq(rides.userId, me.id),
-        eq(rides.status, 'upcoming'),
-        isNull(rides.startedAt),
-        gt(rides.departAt, new Date(Date.now() - 15 * 60_000)),
+        stage === 'completed'
+          ? eq(rides.status, 'completed')
+          : stage === 'any'
+            ? inArray(rides.status, ['upcoming', 'completed'])
+            : eq(rides.status, 'upcoming'),
+        stage === 'started'
+          ? isNotNull(rides.startedAt)
+          : stage === 'coming'
+            ? isNull(rides.startedAt)
+            : undefined,
+        stage === 'coming' ? gt(rides.departAt, new Date(Date.now() - 15 * 60_000)) : undefined,
       ),
     )
     .orderBy(desc(rides.createdAt))
     .limit(1);
-  if (!mine) throw new Error('Post a ride on your phone first, then run this again.');
+  if (!mine) {
+    throw new Error(
+      {
+        started: 'You have no ride under way. Start it first.',
+        completed: 'You have no finished ride yet.',
+        any: 'Post a ride on your phone first, then run this again.',
+        coming: 'Post a ride on your phone first, then run this again.',
+      }[stage]!,
+    );
+  }
 
   // A session lasting as long as an access token (15 minutes), for each sample person.
   const tokens = createTokens(config.JWT_SECRET, config.ACCESS_TOKEN_MINUTES, () => new Date());
@@ -98,15 +136,22 @@ try {
   }
 
   /** Every request between a sample person and you, from the sample person's side. */
-  async function theirRequests() {
-    const found: { token: string; name: string; rideId: string; request: Json }[] = [];
+  async function theirRequests(status: 'upcoming' | 'completed' = 'upcoming') {
+    const found: { token: string; name: string; rideId: string; kind: string; request: Json }[] =
+      [];
     for (const { token } of samples) {
-      const { body: list } = await api('GET', '/rides?status=upcoming', token);
+      const { body: list } = await api('GET', `/rides?status=${status}`, token);
       for (const ride of list as Json[]) {
         const { body: requests } = await api('GET', `/rides/${ride.id}/requests`, token);
         for (const request of requests as Json[]) {
           if (request.match.id === mine!.id) {
-            found.push({ token, name: request.match.name, rideId: ride.id, request });
+            found.push({
+              token,
+              name: request.match.name,
+              rideId: ride.id,
+              kind: ride.kind,
+              request,
+            });
           }
         }
       }
@@ -119,6 +164,85 @@ try {
       console.log(`${r.request.direction} by the sample person, ${r.request.status}`);
     }
     console.log('Done.');
+  } else if (command === 'leave-now') {
+    await db.execute(sql`
+      update rides set depart_at = now() where id = ${mine.id}::uuid or id in (
+        select case when offer_ride_id = ${mine.id}::uuid then seek_ride_id else offer_ride_id end
+        from ride_requests
+        where status = 'accepted' and (offer_ride_id = ${mine.id}::uuid or seek_ride_id = ${mine.id}::uuid))`);
+    console.log('Your ride, and the one it is confirmed with, now leave right now. Open My rides.');
+  } else if (command === 'start' || command === 'end') {
+    const target = (await theirRequests()).find(
+      (r) => r.kind === 'offer' && r.request.status === 'accepted',
+    );
+    if (!target) {
+      console.log(
+        mine.kind === 'offer'
+          ? `You are the driver: ${command} the ride in the app.`
+          : 'No sample driver is confirmed on your ride. Ask for a seat and accept first.',
+      );
+    } else {
+      const done = await api('POST', `/rides/${target.rideId}/${command}`, target.token);
+      console.log(
+        done.status === 200
+          ? `The sample driver did ${command} the ride. Check your phone.`
+          : `That was refused: ${done.body.message}`,
+      );
+    }
+  } else if (command === 'rate') {
+    const arg = process.argv[3];
+    const stars = arg === 'none' ? null : Number(arg ?? 5);
+    let rated = 0;
+    for (const t of await theirRequests('completed')) {
+      const { body: people } = await api('GET', `/rides/${t.rideId}/people`, t.token);
+      for (const person of people as Json[]) {
+        if (person.match.id !== mine.id || !person.canRate) continue;
+        const done = await api('POST', `/ride-requests/${person.requestId}/rating`, t.token, {
+          stars,
+        });
+        if (done.status === 200) rated += 1;
+        else console.log(`That was refused: ${done.body.message}`);
+      }
+    }
+    console.log(
+      rated
+        ? `${rated} sample ${rated === 1 ? 'person' : 'people'} rated you. Check your profile.`
+        : 'No sample person has a finished ride with you that they can still rate.',
+    );
+  } else if (command === 'history') {
+    // Three finished rides, one with each of three sample people, each rating you.
+    const sampleIds = people.map((p) => p.id).slice(0, 3);
+    const given = [5, 4, 5];
+    for (const [i, sampleId] of sampleIds.entries()) {
+      const daysAgo = 2 + i;
+      const copy = async (userId: string, kind: 'offer' | 'request') => {
+        const result = await db.execute(sql`
+          insert into rides (user_id, kind, pool_type, status, from_place, to_place, from_point, to_point,
+            via_points, line, open_line, distance_m, duration_s, via, roads, depart_at, started_at, ended_at,
+            seats, seats_left, price_cents)
+          select ${userId}::uuid, ${kind}, 'car', 'completed', from_place, to_place, from_point, to_point,
+            via_points, line, open_line, distance_m, duration_s, via, roads,
+            now() - make_interval(days => ${daysAgo}), now() - make_interval(days => ${daysAgo}),
+            now() - make_interval(days => ${daysAgo}) + interval '30 minutes',
+            ${kind === 'offer' ? 3 : 1}, ${kind === 'offer' ? 2 : 0}, ${kind === 'offer' ? 400 : null}
+          from rides where id = ${mine.id}::uuid
+          returning id`);
+        return (result.rows[0] as { id: string }).id;
+      };
+      const offerId = await copy(sampleId, 'offer');
+      const seekId = await copy(me.id, 'request');
+      const stop = sql`jsonb_build_object('name', 'Meeting point', 'latitude', 0, 'longitude', 0, 'alongM', 0, 'at', now()::text)`;
+      const request = await db.execute(sql`
+        insert into ride_requests (offer_ride_id, seek_ride_id, sent_by, status, seats, price_cents, pickup, "drop")
+        values (${offerId}::uuid, ${seekId}::uuid, 'rider', 'accepted', 1, 400, ${stop}, ${stop})
+        returning id`);
+      await db.execute(sql`
+        insert into ratings (request_id, rater_id, ratee_id, stars)
+        values (${(request.rows[0] as { id: string }).id}::uuid, ${sampleId}::uuid, ${me.id}::uuid, ${given[i]!})`);
+    }
+    console.log(
+      'Added three finished sample rides with ratings of 5, 4 and 5. Open How riders see you.',
+    );
   } else if (command === 'request') {
     let sentOne = false;
     for (const { token } of samples) {

@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Orm } from '../../db/client.ts';
 import type { RoadStep } from '../../db/schema.ts';
+import { ratingColumns } from '../ratings/stats.ts';
 import {
   GRACE_MS,
   MAX_MATCHES,
@@ -29,6 +30,9 @@ export interface MatchRow {
   joinedAt: Date;
   verified: boolean;
   completed: number;
+  /** Ratings received, and their average. Shown only from the third (see ratings/stats.ts). */
+  reviews: number;
+  ratingAvg: number | null;
   pickLng: number;
   pickLat: number;
   dropLng: number;
@@ -98,6 +102,7 @@ export function matchQuery(
       u.last_active_at, u.created_at as joined_at,
       (we.user_id is not null) as verified,
       (select count(*)::int from rides x where x.user_id = c.user_id and x.status = 'completed') as completed,
+      ${ratingColumns(sql`c.user_id`)},
       st_x(k.pick_pt::geometry) as pick_lng, st_y(k.pick_pt::geometry) as pick_lat,
       st_x(k.drop_pt::geometry) as drop_lng, st_y(k.drop_pt::geometry) as drop_lat,
       m.pick_m as pick_along_m, m.drop_m as drop_along_m,
@@ -194,6 +199,8 @@ export async function findMatches(
       joinedAt: date(row.joined_at),
       verified: Boolean(row.verified),
       completed: num(row.completed),
+      reviews: num(row.reviews),
+      ratingAvg: row.rating_avg === null ? null : num(row.rating_avg),
       pickLng: num(row.pick_lng),
       pickLat: num(row.pick_lat),
       dropLng: num(row.drop_lng),
