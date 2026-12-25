@@ -1,6 +1,6 @@
 # Backend plan
 
-**Status: Phase 7 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
+**Status: Phase 8 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
 
 | # | Phase | Needs an account? | Status |
 |---|---|---|---|
@@ -12,7 +12,7 @@
 | 5 | [Requests, seats and notifications](#phase-5-requests-seats-and-notifications) | No | Done |
 | 6 | [Ride day: start, end, ratings and daily rides](#phase-6-ride-day) | No | Done |
 | 7 | [Chat](#phase-7-chat) | No | Done |
-| 8 | [Buying Prime and referrals, with test payments](#phase-8-buying-prime-and-referrals) | No | Not started |
+| 8 | [Buying Prime and referrals, with test payments](#phase-8-buying-prime-and-referrals) | No | Done |
 | 9 | [Photos on local storage](#phase-9-photos-on-local-storage) | No | Not started |
 | 10 | [Cloud: Neon, Render, S3, Sentry](#phase-10-cloud) | Yes: free, except AWS (card) and paid Render | Not started |
 | 11 | [Stripe for Prime](#phase-11-stripe-for-prime) | Yes: free in test mode | Not started |
@@ -640,6 +640,8 @@ commit until I say so. Finish with test steps and wait.
 **App changes**
 - Show "Added at checkout" when there is no tax yet, and "before tax" beside the total (K9).
 - Show real purchases and free weeks in Transactions (K8).
+
+**What was built.** Everything above, plus: `Host`-based payment page addresses (the page opens on the same address the phone used for the API), `free-N` plans for referral rewards (not for sale), and a closed-checkout page for old links. The app's quote no longer has a mock tax rate, so the mock and the server both answer `tax: null`. Decisions A34 to A38 are in `docs/decisions.md`. No new npm package.
 
 **How to test**
 1. Buy Prime: the browser opens a test page. Press Pay and go back to the app: "You are on Prime", and a driver's daily rides appear.

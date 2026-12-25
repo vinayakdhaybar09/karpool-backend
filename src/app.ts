@@ -20,6 +20,12 @@ import { createCommuteService } from './modules/commutes/service.ts';
 import { placeRoutes } from './modules/places/routes.ts';
 import { createPlacesService } from './modules/places/service.ts';
 import { primeRoutes } from './modules/prime/routes.ts';
+import { paymentRoutes } from './modules/payments/routes.ts';
+import { createPaymentService, type PaymentService } from './modules/payments/service.ts';
+import { referralRoutes } from './modules/referrals/routes.ts';
+import { createReferralService } from './modules/referrals/service.ts';
+import type { PaymentProvider } from './providers/payments/index.ts';
+import { createLocalPayments, localPaymentRoutes } from './providers/payments/local.ts';
 import { createPrimeService } from './modules/prime/service.ts';
 import { rideRoutes } from './modules/rides/routes.ts';
 import { createRideService } from './modules/rides/service.ts';
@@ -86,6 +92,7 @@ export interface AppDependencies {
   routing?: RoutingProvider;
   places?: PlacesProvider;
   push?: PushSender;
+  payments?: PaymentProvider;
 }
 
 /** The app, the background jobs and the socket's parts, built from the same services. */
@@ -101,7 +108,7 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
   const { config, logger, db, pingDatabase, now = () => new Date() } = dependencies;
   // Requests need rides, and rides and accounts must tell requests when they change.
   // These stand in until the request service exists, a few lines below.
-  const late: { requests?: RequestService; daily?: DailyRides } = {};
+  const late: { requests?: RequestService; daily?: DailyRides; payments?: PaymentService } = {};
   const hub = createHub();
   // Daily rides are posted right after a change. If the map service is down they wait for the hourly job.
   const postDaily = async (userId: string) => {
@@ -122,7 +129,17 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
   });
   const app = express();
   app.use(requestLogger(logger));
-  app.use(helmet());
+  // Helmet tells browsers to switch every request on a page to https. The dev server has no
+  // https, so the test payment page's buttons would do nothing on a phone. Kept in production.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          'upgrade-insecure-requests': config.NODE_ENV === 'production' ? [] : null,
+        },
+      },
+    }),
+  );
   app.use(express.json({ limit: '1mb' }));
 
   app.use(healthRoutes(pingDatabase));
@@ -244,6 +261,20 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
     alerts: createMatchAlerts({ db, notifications, now }),
     now,
   });
+  const referrals = createReferralService({
+    db,
+    prime,
+    limiter,
+    hasPurchased: (userId) => {
+      if (!late.payments) throw new Error('Payments are not ready yet.');
+      return late.payments.hasPurchased(userId);
+    },
+  });
+  const paymentProvider = dependencies.payments ?? createLocalPayments(config);
+  late.payments = createPaymentService({ db, prime, referrals, provider: paymentProvider, now });
+  app.use(paymentRoutes(late.payments, requireAuth));
+  app.use(referralRoutes(referrals, requireAuth));
+  if (paymentProvider.name === 'local') app.use(localPaymentRoutes(late.payments));
   app.use(rideRoutes(rideService, requireAuth));
   app.use(tripRoutes(trips, requireAuth));
   app.use(ratingRoutes(createRatingService(db, now), requireAuth));

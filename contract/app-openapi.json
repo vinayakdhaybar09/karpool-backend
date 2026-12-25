@@ -5886,7 +5886,7 @@
           "Payments"
         ],
         "summary": "Price breakdown for a plan",
-        "description": "Sales tax depends on the rider's state and whether the plan is taxable there: work it out on the server (e.g. Stripe Tax). The mock uses a flat 7.25%. All amounts in cents.",
+        "description": "All amounts in cents. tax is null: sales tax depends on the rider's state and is added on the payment page, so total is before tax.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5928,16 +5928,23 @@
                       "description": "US cents"
                     },
                     "tax": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Sales tax in US cents, by the rider's state; 0 where none"
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Sales tax in US cents. null until checkout: the payment page adds it"
                     },
                     "total": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "US cents: plan - save + tax"
+                      "description": "US cents: plan - save, before tax"
                     }
                   },
                   "required": [
@@ -6179,6 +6186,96 @@
                     "joined",
                     "milestones"
                   ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "number"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "What you bought and the free weeks you earned, newest first",
+        "description": "Only paid purchases. Free weeks come from referral rewards and have amount null.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "purchase",
+                          "free-weeks"
+                        ]
+                      },
+                      "weeks": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "amount": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "US cents paid, tax included; null for free weeks"
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "weeks",
+                      "amount",
+                      "at"
+                    ]
+                  }
                 }
               }
             }
@@ -6454,7 +6551,7 @@
           "Chat"
         ],
         "summary": "Your chats, newest first, with the last message and unread count",
-        "description": "The phone asks again every 5 seconds today. Replace with push or a socket: the Chats tab badge and open chats need new messages as they arrive.",
+        "description": "With a server, the app does not ask again: the socket at /ws says when something changed. The mock still asks every 5 seconds.",
         "responses": {
           "200": {
             "description": "OK",
@@ -6694,13 +6791,25 @@
           "Chat"
         ],
         "summary": "Messages in a chat, oldest first",
-        "description": "Reading a chat marks it read. The open chat asks again every 3 seconds today. The mock takes the id as a query parameter.",
+        "description": "Without before, this is the newest page, and reading it marks the chat read. A page shorter than limit is the start of the chat. The mock takes the id as a query parameter.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "description": "Chat id"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The id of the oldest message you have. Returns the ones before it"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many, 1 to 100. Default 50. The newest ones come first"
           }
         ],
         "responses": {
@@ -6776,7 +6885,7 @@
           "Chat"
         ],
         "summary": "Send a message",
-        "description": "Up to 1000 characters, not empty. The mock puts the id in the body and answers on behalf of the co-rider after 2.5 s.",
+        "description": "Up to 1000 characters, not empty. Sending the same clientId again returns the first message, so a retry never doubles it. 403 when the chat is closed. The mock puts the id in the body and answers on behalf of the co-rider after 2.5 s.",
         "parameters": [
           {
             "name": "id",
@@ -6797,6 +6906,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000
+                  },
+                  "clientId": {
+                    "description": "Chosen by the app. Sending the same one again returns the first message",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
                   }
                 },
                 "required": [
@@ -6842,6 +6957,60 @@
                     "text",
                     "createdAt"
                   ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "number"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/conversations/{id}/read": {
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Mark a chat as read, for a message that arrived while it was open",
+        "description": "The mock takes the id in the body.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {}
                 }
               }
             }

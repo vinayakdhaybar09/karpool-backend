@@ -1366,6 +1366,258 @@
         }
       }
     },
+    "/checkout/quote": {
+      "post": {
+        "tags": ["Payments"],
+        "summary": "Price breakdown for a plan",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "planId": { "type": "string", "maxLength": 50 }
+                },
+                "required": ["planId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": { "type": "integer", "description": "US cents" },
+                    "save": { "type": "integer", "description": "US cents" },
+                    "tax": {
+                      "type": ["integer", "null"],
+                      "description": "US cents. null: tax is added at checkout"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "US cents: plan - save, before tax"
+                    }
+                  },
+                  "required": ["plan", "save", "tax", "total"]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscriptions/checkout": {
+      "post": {
+        "tags": ["Payments"],
+        "summary": "Start a checkout to buy or extend Prime",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "planId": { "type": "string", "maxLength": 50 }
+                },
+                "required": ["planId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "The payment page to open in the browser"
+                    }
+                  },
+                  "required": ["url"]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions": {
+      "get": {
+        "tags": ["Payments"],
+        "summary": "What you bought and the free weeks you earned",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "type": "string" },
+                      "kind": {
+                        "type": "string",
+                        "enum": ["purchase", "free-weeks"]
+                      },
+                      "weeks": { "type": "integer" },
+                      "amount": {
+                        "type": ["integer", "null"],
+                        "description": "US cents paid; null for free weeks"
+                      },
+                      "at": { "type": "string", "format": "date-time" }
+                    },
+                    "required": ["id", "kind", "weeks", "amount", "at"]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/checkout/done": {
+      "get": {
+        "tags": ["Payments"],
+        "summary": "A web page that says to go back to the app",
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HTML",
+            "content": { "text/html": { "schema": { "type": "string" } } }
+          }
+        }
+      }
+    },
+    "/referrals/redeem": {
+      "post": {
+        "tags": ["Referrals"],
+        "summary": "Use a friend's invite code during onboarding",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": { "type": "string", "minLength": 1, "maxLength": 20 }
+                },
+                "required": ["code"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "valid": { "type": "boolean" } },
+                  "required": ["valid"]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/referrals/me": {
+      "get": {
+        "tags": ["Payments"],
+        "summary": "Your referral code and reward progress",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "joined": { "type": "integer" },
+                    "milestones": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "friends": { "type": "integer" },
+                          "weeks": { "type": "integer" }
+                        },
+                        "required": ["friends", "weeks"]
+                      }
+                    }
+                  },
+                  "required": ["code", "joined", "milestones"]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rides": {
       "get": {
         "tags": ["Rides"],

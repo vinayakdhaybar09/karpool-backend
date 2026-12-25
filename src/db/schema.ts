@@ -257,6 +257,8 @@ export const plans = pgTable('plans', {
   weeks: integer('weeks').notNull(),
   priceCents: integer('price_cents').notNull(),
   discountCents: integer('discount_cents').notNull(),
+  /** False for the free-weeks plans that referral rewards use. They never appear in the shop. */
+  forSale: boolean('for_sale').notNull().default(true),
 });
 
 /** Time with Prime, however it was given. */
@@ -274,6 +276,82 @@ export const entitlements = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('entitlements_user_ends').on(t.userId, t.endsAt)],
+);
+
+/**
+ * One try to buy Prime. The provider's side is a reference only; Prime starts when the
+ * provider reports `paid`, in the same transaction that marks it paid.
+ */
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: owner(),
+    planId: text('plan_id')
+      .notNull()
+      .references(() => plans.id),
+    /** Copied from the plan, so a later price change does not rewrite history. */
+    weeks: integer('weeks').notNull(),
+    provider: text('provider').notNull(),
+    providerRef: text('provider_ref').unique(),
+    /** `void`: replaced by a newer checkout, or the provider could not start it. */
+    status: text('status', { enum: ['pending', 'paid', 'declined', 'void'] })
+      .notNull()
+      .default('pending'),
+    planCents: integer('plan_cents').notNull(),
+    discountCents: integer('discount_cents').notNull(),
+    /** Plan minus discount, before tax. */
+    totalCents: integer('total_cents').notNull(),
+    /** Known only once the provider reports it. */
+    taxCents: integer('tax_cents'),
+    createdAt: createdAt(),
+    paidAt: at('paid_at'),
+  },
+  (t) => [
+    index('payments_user_created').on(t.userId, t.createdAt),
+    // A person has one open checkout; starting another voids the first.
+    uniqueIndex('payments_one_pending')
+      .on(t.userId)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+/** The code a person shares. Made the first time it is needed. */
+export const referralCodes = pgTable('referral_codes', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  code: text('code').notNull().unique(),
+  createdAt: createdAt(),
+});
+
+/** A person has at most one referrer. It counts once the friend has bought Prime. */
+export const referrals = pgTable(
+  'referrals',
+  {
+    referredId: uuid('referred_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    referrerId: uuid('referrer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    qualifiedAt: at('qualified_at'),
+  },
+  (t) => [index('referrals_referrer').on(t.referrerId)],
+);
+
+/** Free weeks given at a milestone. Once per person and milestone. */
+export const referralRewards = pgTable(
+  'referral_rewards',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: owner(),
+    friends: integer('friends').notNull(),
+    weeks: integer('weeks').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('referral_rewards_once').on(t.userId, t.friends)],
 );
 
 /** "I do not want to see this person." Works in both directions, everywhere. */

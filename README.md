@@ -2,7 +2,7 @@
 
 API for the Karpool carpooling app (iOS and Android, US first). The app lives in its own repository, `../karpool`.
 
-**Status: Phase 2 (profile, commute and work email) is built.** See the table in [docs/plan.md](docs/plan.md).
+**Status: Phases 0 to 8 are done.** See the table in [docs/plan.md](docs/plan.md).
 
 ## Set up
 
