@@ -40,7 +40,9 @@ API for a US carpooling app. The app is a separate repository at `../karpool`.
 - Commute times are local `HH:mm` with an IANA time zone. Never store them as UTC.
 - Co-riders see a first name and last initial.
 - Never show another user's birth date, work email or emergency contact. Show a plate or phone number only after a request is accepted, and the phone only if `show_phone` is on.
-- Blocks work in both directions, everywhere.
+- Blocks work in both directions, everywhere. Never tell anyone they were blocked.
+- Seats change only in the requests module, under a lock on both rides in id order (`FOR NO KEY UPDATE`, see `docs/decisions.md` A17).
+- Every notification names only the reader's own ride and places.
 
 ## Stack
 
@@ -113,14 +115,14 @@ test/                   helpers and tests that cross modules
 
 ## Tests
 
-- Test real behaviour against PostgreSQL with PostGIS (the `karpool_test` database on Neon; a container in CI). Never point tests at development data. Replace only outside services.
+- Test real behaviour against PostgreSQL with PostGIS (a local Docker container, `npm run testdb:up`; a container in CI). Never point tests at development data. Replace only outside services.
 - Every endpoint: success, invalid input, not signed in, and someone else's data.
 - Seats, payments, codes and jobs: also repeated and simultaneous calls.
 - A bug fix starts with a test that fails.
 
 ## Commands
 
-`dev`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:seed` (sample people too), `prime:grant`, `openapi` and `contract:check` (see `README.md`). Still to come: `job` and `demo`.
+`dev`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:seed` (sample people too), `demo` (a sample co-rider), `prime:grant`, `openapi` and `contract:check` (see `README.md`). Still to come: `job`.
 
 Imports use the `.ts` extension. TypeScript stays on 6.0 until `typescript-eslint` supports 7.
 

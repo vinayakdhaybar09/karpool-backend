@@ -10,8 +10,10 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { geographyLine, geographyPoint } from './geography.ts';
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -305,4 +307,88 @@ export const reports = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('reports_reported').on(t.reportedId)],
+);
+
+/** A stop saved with a request, so both people keep seeing what was agreed even if the road moves. */
+export interface StoredStop {
+  name: string;
+  latitude: number;
+  longitude: number;
+  alongM: number;
+  /** ISO time the driver gets there. */
+  at: string;
+}
+
+/**
+ * One row joins a driver's offer and a rider's seat request. Who asked is `sent_by`; the other answers.
+ * Each person sees it from their own ride (see requests/view.ts).
+ */
+export const rideRequests = pgTable(
+  'ride_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    offerRideId: uuid('offer_ride_id')
+      .notNull()
+      .references(() => rides.id, { onDelete: 'cascade' }),
+    seekRideId: uuid('seek_ride_id')
+      .notNull()
+      .references(() => rides.id, { onDelete: 'cascade' }),
+    sentBy: text('sent_by', { enum: ['driver', 'rider'] }).notNull(),
+    status: text('status', {
+      enum: ['waiting', 'accepted', 'declined', 'withdrawn', 'cancelled', 'expired'],
+    })
+      .notNull()
+      .default('waiting'),
+    /** Set when Karpool closed it: ride_full is the driver's doing, found_ride the rider's. */
+    closeReason: text('close_reason', { enum: ['ride_full', 'found_ride'] }),
+    cancelledBy: text('cancelled_by', { enum: ['driver', 'rider'] }),
+    seats: integer('seats').notNull().default(1),
+    /** Saved when the seat is accepted. US cents. */
+    priceCents: integer('price_cents'),
+    pickup: jsonb('pickup').$type<StoredStop>().notNull(),
+    drop: jsonb('drop').$type<StoredStop>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    // Two rules in the database, not only in code, so simultaneous taps cannot break them.
+    uniqueIndex('ride_requests_one_open_per_pair')
+      .on(t.offerRideId, t.seekRideId)
+      .where(sql`${t.status} in ('waiting', 'accepted')`),
+    uniqueIndex('ride_requests_one_driver_per_seat_request')
+      .on(t.seekRideId)
+      .where(sql`${t.status} = 'accepted'`),
+    index('ride_requests_offer').on(t.offerRideId, t.status),
+    index('ride_requests_seek').on(t.seekRideId, t.status),
+  ],
+);
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: owner(),
+    kind: text('kind', {
+      enum: [
+        'request',
+        'accepted',
+        'declined',
+        'cancelled',
+        'match',
+        'reminder',
+        'started',
+        'rate',
+        'changed',
+      ],
+    }).notNull(),
+    /** Always the reader's own ride. */
+    rideId: uuid('ride_id').references(() => rides.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    /** Saying the same thing twice does nothing. */
+    dedupeKey: text('dedupe_key').unique(),
+    readAt: at('read_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('notifications_user').on(t.userId, t.createdAt)],
 );

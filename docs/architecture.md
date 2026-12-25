@@ -164,6 +164,10 @@ waiting ──> accepted ──> cancelled
 - **Cancelling** frees the other person's ride and tells them. The ride is marked, not deleted, and leaves all lists. It is refused once the ride has started, or after departure with someone confirmed.
 - **Starting:** driver only, with a confirmed rider, within 30 minutes of departure. Applies to every rider's ride too.
 - **Ending:** by the driver, or automatically 2 hours after the start. A ride never started closes 2 hours after departure: `completed` if someone was confirmed, otherwise `expired`.
+- **One module owns seats.** Only `modules/requests` changes `seats_left` and a seat request's price, always under a lock on both rides taken in id order (`FOR NO KEY UPDATE`). Rides, safety and accounts call it through small hook objects handed in by `app.ts`, because the requests module needs the rides service and cannot be passed to it directly.
+- **Two rules live in the database:** one open request per pair of rides, and one accepted driver per seat request (partial unique indexes), so simultaneous taps cannot break them.
+- **Closing by itself.** When a seat is accepted, the rider's other waiting requests close with `found_ride` and, if the car is full, the driver's with `ride_full`. The status each person sees comes from one pure function, `requests/view.ts`.
+- **Notifications** are written in the same transaction as the change, through one `notify()` that then asks the `PushSender` (a log line until Phase 13). The message and `rideId` always belong to the reader.
 - **Plate, model and colour** go to a rider only after acceptance. **The phone number** goes to either side only after acceptance, only if `show_phone` is on, and only until the ride is over.
 
 ## 9. Background jobs

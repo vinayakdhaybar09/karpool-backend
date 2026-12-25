@@ -118,7 +118,7 @@ Pickup is "the point on the driver's route nearest the rider's start". If the ri
 | F3 | A refused cancel always says "Try again in a moment", hiding the reason | `RideActionsSheet.tsx` | Show the server's message | 3, done |
 | F4 | Choosing another company after verifying still shows the tick | `WorkEmailScreen.tsx` | Solved by K2 (done in Phase 2) | 2 |
 | F5 | "Bike" is still used for motorcycle, with a bicycle icon | `VehiclesScreen.tsx`, `VehicleScreen.tsx` | Text and icon | 9 |
-| F6 | After acceptance, the ride page and map show the rider the driver's exact start and end | mock `privateView()`, `RideTimeline.tsx` | Keep them rough, as before acceptance. Pickup and drop stay exact | 5 |
+| F6 | After acceptance, the ride page and map show the rider the driver's exact start and end | mock `privateView()`, `RideTimeline.tsx` | Keep them rough, as before acceptance. Pickup and drop stay exact | 5, done |
 
 ## 7. Calculations in the app
 

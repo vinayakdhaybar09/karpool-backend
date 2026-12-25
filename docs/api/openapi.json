@@ -437,6 +437,136 @@
         },
         "required": ["id", "reason"]
       },
+      "AppNotification": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "request",
+              "accepted",
+              "declined",
+              "cancelled",
+              "match",
+              "reminder",
+              "started",
+              "rate",
+              "changed"
+            ]
+          },
+          "rideId": {
+            "type": "string",
+            "description": "The ride to open when the notification is tapped"
+          },
+          "title": { "type": "string" },
+          "message": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "read": { "type": "boolean" }
+        },
+        "required": ["id", "kind", "title", "message", "createdAt", "read"]
+      },
+      "SentRequest": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "accepted",
+              "declined",
+              "withdrawn",
+              "cancelled",
+              "expired"
+            ]
+          }
+        },
+        "required": ["id", "status"]
+      },
+      "SendRequest": {
+        "type": "object",
+        "properties": {
+          "rideId": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Your ride"
+          },
+          "matchId": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The other person's ride"
+          }
+        },
+        "required": ["rideId", "matchId"]
+      },
+      "RideRequest": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "rideId": { "type": "string", "description": "Your ride" },
+          "direction": { "type": "string", "enum": ["sent", "received"] },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "accepted",
+              "declined",
+              "withdrawn",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["ride_full", "found_ride"],
+            "description": "Set when Karpool closed it"
+          },
+          "cancelledBy": {
+            "type": "string",
+            "enum": ["you", "them"],
+            "description": "Who gave up an accepted seat"
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "match": { "$ref": "#/components/schemas/Match" }
+        },
+        "required": [
+          "id",
+          "rideId",
+          "direction",
+          "status",
+          "createdAt",
+          "match"
+        ]
+      },
+      "RidePerson": {
+        "type": "object",
+        "properties": {
+          "requestId": { "type": "string" },
+          "match": { "$ref": "#/components/schemas/Match" },
+          "phone": {
+            "type": "string",
+            "description": "E.164. Only while the ride is upcoming, and only if they share it"
+          },
+          "vehicle": {
+            "type": "object",
+            "properties": {
+              "model": { "type": "string" },
+              "color": { "type": "string" },
+              "plate": { "type": "string" },
+              "state": { "type": "string" }
+            },
+            "required": ["model", "color", "plate", "state"],
+            "description": "Only the driver's, and only to an accepted rider"
+          },
+          "canRate": {
+            "type": "boolean",
+            "description": "True while you still owe them a rating"
+          },
+          "myStars": { "type": ["integer", "null"], "minimum": 1, "maximum": 5 }
+        },
+        "required": ["requestId", "match", "canRate"]
+      },
       "Company": {
         "type": "object",
         "properties": {
@@ -1544,6 +1674,296 @@
             "content": {
               "application/json": {
                 "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": ["Notifications"],
+        "summary": "Your notifications, newest first",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/AppNotification" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/read": {
+      "post": {
+        "tags": ["Notifications"],
+        "summary": "Mark all as read",
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ride-requests": {
+      "post": {
+        "tags": ["Matching"],
+        "summary": "Send a seat request (rider) or an offer (driver)",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SendRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SentRequest" }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rides/{rideId}/requests": {
+      "get": {
+        "tags": ["Matching"],
+        "summary": "Requests on your ride",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "rideId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/RideRequest" }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ride-requests/{id}/accept": {
+      "post": {
+        "tags": ["Matching"],
+        "summary": "Accept a request or offer you received",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ride-requests/{id}/decline": {
+      "post": {
+        "tags": ["Matching"],
+        "summary": "Decline a request or offer you received",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ride-requests/{id}/withdraw": {
+      "post": {
+        "tags": ["Matching"],
+        "summary": "Take back a request you sent",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ride-requests/{id}/cancel": {
+      "post": {
+        "tags": ["Matching"],
+        "summary": "Give up an accepted seat or remove a rider",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": {} }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rides/{rideId}/people": {
+      "get": {
+        "tags": ["Matching"],
+        "summary": "Co-riders with a confirmed seat",
+        "security": [{ "bearer": [] }],
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "rideId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/RidePerson" }
+                }
               }
             }
           },

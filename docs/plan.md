@@ -1,6 +1,6 @@
 # Backend plan
 
-**Status: Phase 4 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
+**Status: Phase 5 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
 
 | # | Phase | Needs an account? | Status |
 |---|---|---|---|
@@ -9,7 +9,7 @@
 | 2 | [Profile, commute and work email](#phase-2-profile-commute-and-work-email) | No | Done |
 | 3 | [Places, routes, rides and access](#phase-3-places-routes-rides-and-access) | No (your existing OpenRouteService key is optional) | Done |
 | 4 | [Matching and safety](#phase-4-matching-and-safety) | No | Done |
-| 5 | [Requests, seats and notifications](#phase-5-requests-seats-and-notifications) | No | Not started |
+| 5 | [Requests, seats and notifications](#phase-5-requests-seats-and-notifications) | No | Done |
 | 6 | [Ride day: start, end, ratings and daily rides](#phase-6-ride-day) | No | Not started |
 | 7 | [Chat](#phase-7-chat) | No | Not started |
 | 8 | [Buying Prime and referrals, with test payments](#phase-8-buying-prime-and-referrals) | No | Not started |
@@ -294,7 +294,7 @@ that private fields never reach other users. Do not commit until I say so. Finis
 | `POST /places/reverse` | **New.** The address of a point on the map |
 | `POST /routes` | **New.** Up to 3 routes, each with a `routeToken` |
 | `GET /rides`, `POST /rides`, `PATCH /rides/{id}`, `DELETE /rides/{id}` | 402 without access. Adds `distanceM` |
-| `GET /rides/{id}/affected` | Always 0 until Phase 5 |
+| `GET /rides/{id}/affected` | Always 0 until Phase 5 (done: counts waiting and confirmed people) |
 | `GET /subscriptions/me`, `GET /subscriptions/plans` | `access` and current plan; the three plans from the mock |
 
 **App changes**
@@ -439,6 +439,8 @@ not commit until I say so. Finish with test steps and wait.
 **App changes**
 - Add the kind `changed` with its icon.
 - After acceptance, keep the driver's start and end rough for the rider. Pickup and drop stay exact (F6).
+
+**What was built.** Everything above, plus: `npm run demo` (a sample co-rider for one-phone testing); blocking ends upcoming requests quietly (nobody is told it was a block); an account cannot be closed during a ride (409) and otherwise frees co-riders; a vehicle with a confirmed rider cannot be removed (S7); matching leaves out pairs with an open request (A15). The `changed` kind is in the app, its contract and its mock.
 
 **How to test** (two devices, or one device and `npm run demo`)
 1. The rider requests a seat. The driver accepts. Both see each other, and seats drop by one.

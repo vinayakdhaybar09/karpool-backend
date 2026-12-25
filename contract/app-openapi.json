@@ -6313,7 +6313,8 @@
                           "match",
                           "reminder",
                           "started",
-                          "rate"
+                          "rate",
+                          "changed"
                         ]
                       },
                       "rideId": {
