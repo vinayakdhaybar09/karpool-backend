@@ -36,6 +36,13 @@
       "when": 1797967685344,
       "tag": "0004_blocks_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798176717646,
+      "tag": "0005_requests_notifications",
+      "breakpoints": true
     }
   ]
 }

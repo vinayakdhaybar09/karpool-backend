@@ -51,8 +51,14 @@ Used in the plan unless you say otherwise.
 | A12 | A rider's daily rides are seat requests by car, 1 seat | The commute form has no vehicle choice for riders |
 | A13 | The owner chose on 2026-12-23 to keep `open_line` at 500 m *along the road* from each end | On a winding street the visible line can start only about 145 m from home in a straight line. Phase 4's "never within 500 m of home" test therefore holds on a straight road and, on any road, means "never nearer than the open line's own ends". Revisit before launch: cut until the line is also a minimum straight-line distance away |
 | A14 | In matching, the pickup is the nearest point on the driver's open line to the rider's start, and the drop is the nearest point *after* it | A route that passes the same area twice (out and back) then still puts the drop after the pickup. A rider heading back along the same road is matched on the first pass, with the detour in between, until a later phase picks the better pass |
-| A15 | Matching does not yet leave out a pair with an open request between them | Requests arrive in Phase 5, which adds that filter in the same query |
+| A15 | Matching leaves out a pair of rides with a waiting or accepted request between them. A declined, withdrawn or expired one can be asked again (done in Phase 5) | The request is already visible under Requests |
 | A16 | `rating` is left out and `reviews` is 0 until Phase 6 stores ratings. A tier is never shown | Ratings show only from 3 of them |
+| A17 | Seats are changed only by the requests module, under a lock on both rides taken in id order. The lock is `FOR NO KEY UPDATE` | Storing a notification checks the ride it points to. That check clashes with a full lock, so two simultaneous accepts could wait for each other (found by a test) |
+| A18 | Blocking ends upcoming requests between two people without telling the blocked person. A confirmed seat is cancelled, and the other person gets the ordinary "seat cancelled" message. A ride that has started is left alone (S8) | The rule is never to say that someone was blocked |
+| A19 | A waiting request whose ride is edited stays open if the two trips still fit, and the other person is told (`changed`). If they no longer fit, or the kind or vehicle changed, it closes as expired | S6 |
+| A20 | Notifications are stored in the same transaction as the change, so a rolled-back change leaves none. Push is only logged until Phase 13, when it will send after the transaction ends | Avoids telling people about something that did not happen |
+| A21 | A person cannot give up or remove a seat once the driver's departure time has passed, and a ride cannot be cancelled after departure with someone confirmed | "Until the ride leaves" in the contract and the plan |
+| A22 | The saved pickup and drop are fixed when a request is sent, and updated only when an edit keeps the trips fitting | Both people must keep seeing what was agreed |
 
 ## To decide before Phase 5
 

@@ -41,6 +41,9 @@ export interface MatchRow {
   dropDistanceM: number;
   /** The whole route's road names and its full length, to name the stops. */
   roads: RoadStep[];
+  /** Stop names saved with a request. They win over the road names. */
+  pickName?: string;
+  dropName?: string;
   fullLengthM: number;
   cutM: number;
   /** The driver's open line as GeoJSON. Only read when the viewer needs a seat. */
@@ -56,9 +59,21 @@ export interface MatchRow {
  * on what is left of the line after the pickup, so a route that passes the same area twice
  * still gets its drop after its pickup.
  *
- * Not yet filtered, because their table arrives in Phase 5: rides with an open request between them.
+ * Rides that already have a waiting or accepted request between them are left out, unless
+ * `withOpenRequests` is set: sending the same request twice must find the first one.
+ * `only` narrows the search to one ride, to check whether a pair still fits.
  */
-export function matchQuery(me: MatchViewer, pool: 'car' | 'bike', now: Date): SQL {
+export interface MatchOptions {
+  only?: string;
+  withOpenRequests?: boolean;
+}
+
+export function matchQuery(
+  me: MatchViewer,
+  pool: 'car' | 'bike',
+  now: Date,
+  options: MatchOptions = {},
+): SQL {
   const driving = me.kind === 'offer';
   // Aliases are fixed words, never input.
   const driver = sql.raw(driving ? 'me' : 'c');
@@ -130,6 +145,18 @@ export function matchQuery(me: MatchViewer, pool: 'car' | 'bike', now: Date): SQ
       and abs(extract(epoch from (m.pick_at - ${rider}.depart_at))) <= ${windowSeconds}::float8
       and ${seatRule}
       ${poolRule}
+      -- A rider who already has a driver needs no more offers.
+      and ${rider}.seats_left >= ${rider}.seats
+      ${options.only ? sql`and c.id = ${options.only}::uuid` : sql``}
+      ${
+        options.withOpenRequests
+          ? sql``
+          : sql`and not exists (
+        select 1 from ride_requests rr
+        where rr.status in ('waiting', 'accepted')
+          and rr.offer_ride_id = ${driver}.id and rr.seek_ride_id = ${rider}.id
+      )`
+      }
       and not exists (
         select 1 from blocks bl
         where (bl.blocker_id = me.user_id and bl.blocked_id = c.user_id)
@@ -145,8 +172,9 @@ export async function findMatches(
   me: MatchViewer,
   pool: 'car' | 'bike',
   now: Date,
+  options: MatchOptions = {},
 ): Promise<MatchRow[]> {
-  const result = await db.execute(matchQuery(me, pool, now));
+  const result = await db.execute(matchQuery(me, pool, now, options));
 
   const date = (v: unknown) => new Date(v as string | Date);
   const num = (v: unknown) => Number(v);

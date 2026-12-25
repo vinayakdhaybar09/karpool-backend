@@ -29,6 +29,12 @@ import { peopleRoutes } from './modules/people/routes.ts';
 import { createPeopleService } from './modules/people/service.ts';
 import { safetyRoutes } from './modules/safety/routes.ts';
 import { createSafetyService } from './modules/safety/service.ts';
+import { notificationRoutes } from './modules/notifications/routes.ts';
+import { createNotificationService } from './modules/notifications/service.ts';
+import { requestRoutes } from './modules/requests/routes.ts';
+import { createRequestService, type RequestService } from './modules/requests/service.ts';
+import type { PushSender } from './providers/push/index.ts';
+import { createLocalPush } from './providers/push/local.ts';
 import { createCompanyRepository } from './modules/companies/repository.ts';
 import { companyRoutes } from './modules/companies/routes.ts';
 import { createWorkEmailService } from './modules/companies/service.ts';
@@ -67,11 +73,22 @@ export interface AppDependencies {
   mailer?: Mailer;
   routing?: RoutingProvider;
   places?: PlacesProvider;
+  push?: PushSender;
 }
 
 export function createApp(dependencies: AppDependencies): Express {
   const { config, logger, db, pingDatabase, now = () => new Date() } = dependencies;
-  const users = createUserService(db, now, config.JWT_SECRET);
+  // Requests need rides, and rides and accounts must tell requests when they change.
+  // These stand in until the request service exists, a few lines below.
+  const late: { requests?: RequestService } = {};
+  const requestsNow = () => {
+    if (!late.requests) throw new Error('Requests are not ready yet.');
+    return late.requests;
+  };
+  const users = createUserService(db, now, config.JWT_SECRET, {
+    closeTravel: (tx, userId) => requestsNow().closeTravel(tx, userId),
+    vehicleInUse: (tx, userId, type) => requestsNow().vehicleInUse(tx, userId, type),
+  });
   const app = express();
   app.use(requestLogger(logger));
   app.use(helmet());
@@ -146,13 +163,33 @@ export function createApp(dependencies: AppDependencies): Express {
     prime,
     users,
     workEmail,
+    hooks: {
+      affected: (rideId) => requestsNow().hooks.affected(rideId),
+      cancelRide: (ride) => requestsNow().hooks.cancelRide(ride),
+      edited: (tx, before, after) => requestsNow().hooks.edited(tx, before, after),
+    },
+    now,
+  });
+  const matching = createMatchingService({ db, rides: rideService, workEmail, now });
+  const notifications = createNotificationService(
+    db,
+    dependencies.push ?? createLocalPush(logger, config),
+  );
+  late.requests = createRequestService({
+    db,
+    prime,
+    users,
+    workEmail,
+    rides: rideService,
+    matching,
+    notifications,
     now,
   });
   app.use(rideRoutes(rideService, requireAuth));
-  app.use(
-    matchingRoutes(createMatchingService({ db, rides: rideService, workEmail, now }), requireAuth),
-  );
-  app.use(safetyRoutes(createSafetyService(db), requireAuth));
+  app.use(matchingRoutes(matching, requireAuth));
+  app.use(requestRoutes(late.requests, requireAuth));
+  app.use(notificationRoutes(notifications, requireAuth, now));
+  app.use(safetyRoutes(createSafetyService(db, late.requests), requireAuth));
   app.use(peopleRoutes(createPeopleService(db), requireAuth));
   app.use(companyRoutes(workEmail, requireAuth));
 

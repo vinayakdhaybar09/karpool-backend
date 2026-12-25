@@ -1,11 +1,13 @@
 import { desc, eq } from 'drizzle-orm';
 import type { Orm } from '../../db/client.ts';
-import { rides, routeOptions, type StoredPlace } from '../../db/schema.ts';
+import { notifications, rides, routeOptions, type StoredPlace } from '../../db/schema.ts';
 
 /** For account deletion: rides and offered routes show where a person travels. */
 export async function removeTravel(db: Orm, userId: string): Promise<void> {
   await db.delete(rides).where(eq(rides.userId, userId));
   await db.delete(routeOptions).where(eq(routeOptions.userId, userId));
+  // What was said about their trips goes too.
+  await db.delete(notifications).where(eq(notifications.userId, userId));
 }
 
 /** Ends and starts of your latest rides, newest first. */

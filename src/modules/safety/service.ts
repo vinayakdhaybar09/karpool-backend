@@ -8,7 +8,12 @@ import type { ReportBody } from './schemas.ts';
 
 const gone = () => new HttpError(404, 'This person is no longer on Karpool.');
 
-export function createSafetyService(db: Orm) {
+/** What blocking must do to requests. The requests module fills this in. */
+export interface SafetyHooks {
+  blocked(tx: Orm, blockerId: string, blockedId: string): Promise<void>;
+}
+
+export function createSafetyService(db: Orm, hooks: SafetyHooks) {
   /** A person who has not left. An id that is not a UUID cannot belong to anyone. */
   async function livePerson(id: string) {
     if (!z.uuid().safeParse(id).success) throw gone();
@@ -44,7 +49,11 @@ export function createSafetyService(db: Orm) {
     async block(userId: string, id: string): Promise<void> {
       if (id === userId) throw new HttpError(400, 'You cannot block yourself.');
       const blockedId = await livePerson(id);
-      await db.insert(blocks).values({ blockerId: userId, blockedId }).onConflictDoNothing();
+      await db.transaction(async (tx) => {
+        await tx.insert(blocks).values({ blockerId: userId, blockedId }).onConflictDoNothing();
+        // Upcoming requests between the two end quietly, and nobody is told why.
+        await hooks.blocked(tx, userId, blockedId);
+      });
     },
 
     async unblock(userId: string, id: string): Promise<void> {

@@ -11,7 +11,14 @@ import type { ProfileUpdate, UserResponse } from './schemas.ts';
 
 export const TERMS_VERSION = '2026-12';
 
-export function createUserService(db: Orm, now: () => Date, secret: string) {
+/** What account changes must do to rides and requests. The requests module fills this in. */
+export interface UserHooks {
+  /** Tells co-riders, frees their seats, and refuses during a ride. */
+  closeTravel(tx: Orm, userId: string): Promise<void>;
+  vehicleInUse(tx: Orm, userId: string, type: 'car' | 'bike'): Promise<boolean>;
+}
+
+export function createUserService(db: Orm, now: () => Date, secret: string, hooks?: UserHooks) {
   const repository = createUserRepository(db);
   const companies = createCompanyRepository(db);
   const commutes = createCommuteService(db);
@@ -157,6 +164,12 @@ export function createUserService(db: Orm, now: () => Date, secret: string) {
         if (vehicles) {
           for (const type of ['car', 'bike'] as const) {
             const vehicle = vehicles[type];
+            if (vehicle === null && (await hooks?.vehicleInUse(tx, userId, type))) {
+              throw new HttpError(
+                409,
+                `Someone is confirmed on an upcoming ride in your ${type === 'bike' ? 'motorcycle' : 'car'}. Cancel that ride first.`,
+              );
+            }
             await scoped.saveVehicle(
               userId,
               type,
@@ -185,6 +198,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string) {
 
     async deleteAccount(user: UserRow): Promise<void> {
       await db.transaction(async (tx) => {
+        await hooks?.closeTravel(tx, user.id);
         await createCompanyRepository(tx).removeWorkEmail(user.id);
         await createCommuteService(tx).remove(user.id);
         await removeTravel(tx, user.id);

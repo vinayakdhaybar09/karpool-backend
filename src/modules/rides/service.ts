@@ -11,7 +11,7 @@ import type { UserService } from '../users/service.ts';
 import { suggestPrice } from './pricing.ts';
 import type { NewRide, RidePatch, RideResponse } from './schemas.ts';
 
-type RideRow = typeof rides.$inferSelect;
+export type RideRow = typeof rides.$inferSelect;
 
 /** A departure this far back is still within the app's "±15 min". */
 const GRACE_MS = 15 * 60_000;
@@ -22,12 +22,26 @@ const MIN_TRIP_METERS = 200;
 const SAME_POINT_METERS = 30;
 const MAX_SEATS = { car: 4, bike: 1 };
 
+/**
+ * What requests must do when a ride changes. The requests module fills this in
+ * (it needs this service, so it cannot be passed in directly).
+ */
+export interface RideHooks {
+  /** People with a waiting or confirmed request on the ride. */
+  affected(rideId: string): Promise<number>;
+  /** Marks the ride cancelled and closes its requests, in one transaction. */
+  cancelRide(ride: RideRow): Promise<void>;
+  /** Inside the editing transaction: tells people with waiting requests, closes those that no longer fit. */
+  edited(tx: Orm, before: RideRow, after: RideRow): Promise<void>;
+}
+
 export interface RideDependencies {
   db: Orm;
   places: PlacesService;
   prime: PrimeService;
   users: UserService;
   workEmail: Pick<WorkEmailService, 'hasWorkEmail'>;
+  hooks: RideHooks;
   now: () => Date;
 }
 
@@ -64,7 +78,7 @@ export function toResponse(row: RideRow): RideResponse {
 }
 
 export function createRideService(deps: RideDependencies) {
-  const { db, places, prime, users, workEmail, now } = deps;
+  const { db, places, prime, users, workEmail, hooks, now } = deps;
 
   /** Someone else's ride looks the same as one that does not exist. */
   async function ownRide(userId: string, id: string): Promise<RideRow> {
@@ -173,6 +187,11 @@ export function createRideService(deps: RideDependencies) {
       return { id: row.id, kind: row.kind, poolType: row.poolType, seatsLeft: row.seatsLeft };
     },
 
+    /** Any of your own rides that has not been cancelled, whatever its state. */
+    async own(userId: string, id: string) {
+      return ownRide(userId, id);
+    },
+
     async list(userId: string, status: 'upcoming' | 'completed' | 'expired') {
       const rows = await db
         .select()
@@ -272,43 +291,61 @@ export function createRideService(deps: RideDependencies) {
           ? await routeFrom(userId, patch.routeToken, stops)
           : undefined;
 
-      const [row] = await db
-        .update(rides)
-        .set({
+      const changes = {
+        kind,
+        poolType,
+        fromPlace: stored(from),
+        toPlace: stored(to),
+        fromPoint: from,
+        toPoint: to,
+        viaPoints,
+        departAt,
+        edited: true,
+        ...route,
+        ...terms(
           kind,
           poolType,
-          fromPlace: stored(from),
-          toPlace: stored(to),
-          fromPoint: from,
-          toPoint: to,
-          viaPoints,
-          departAt,
-          edited: true,
-          ...route,
-          ...terms(
-            kind,
-            poolType,
-            route?.distanceM ?? current.distanceM,
-            patch.seats ?? current.seats,
-            patch.pricePerSeat,
-            current.priceCents,
-          ),
-        })
-        .where(eq(rides.id, current.id))
-        .returning();
-      return toResponse(row!);
+          route?.distanceM ?? current.distanceM,
+          patch.seats ?? current.seats,
+          patch.pricePerSeat,
+          current.priceCents,
+        ),
+      };
+      return db.transaction(async (tx) => {
+        // Lock first: a seat accepted a moment ago must stop this edit.
+        const [locked] = await tx
+          .select()
+          .from(rides)
+          .where(eq(rides.id, current.id))
+          .for('no key update');
+        if (!locked || locked.status !== 'upcoming' || locked.startedAt) {
+          throw new HttpError(409, 'This ride is already closed.');
+        }
+        if (locked.seatsLeft < locked.seats) {
+          throw new HttpError(
+            409,
+            'Someone is confirmed on this ride, so it cannot be changed. You can still cancel it.',
+          );
+        }
+        const [row] = await tx
+          .update(rides)
+          .set(changes)
+          .where(eq(rides.id, current.id))
+          .returning();
+        await hooks.edited(tx, locked, row!);
+        return toResponse(row!);
+      });
     },
 
     /** Kept, not deleted: co-riders and history will need it. */
     async cancel(userId: string, id: string): Promise<void> {
       const ride = await changeable(userId, id);
-      await db.update(rides).set({ status: 'cancelled' }).where(eq(rides.id, ride.id));
+      await hooks.cancelRide(ride);
     },
 
-    /** Requests arrive in Phase 5. */
     async affected(userId: string, id: string) {
-      await ownRide(userId, id);
-      return { people: 0 };
+      const ride = await ownRide(userId, id);
+      return { people: await hooks.affected(ride.id) };
     },
   };
 }
