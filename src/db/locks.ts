@@ -1,5 +1,6 @@
 import { inArray } from 'drizzle-orm';
 import type { Orm } from './client.ts';
+import { withAfterCommit } from './after-commit.ts';
 import { rides } from './schema.ts';
 
 export type RideRow = typeof rides.$inferSelect;
@@ -12,11 +13,14 @@ export function isDeadlock(error: unknown): boolean {
   );
 }
 
-/** Runs a transaction again, up to twice, if Postgres chose it as the loser of a deadlock. */
+/**
+ * Runs a transaction again, up to twice, if Postgres chose it as the loser of a deadlock.
+ * Anything queued with `afterCommit` runs once, after the transaction that succeeded.
+ */
 export async function transact<T>(db: Orm, run: (tx: Orm) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await db.transaction(run);
+      return await withAfterCommit(() => db.transaction(run));
     } catch (error) {
       if (attempt < 2 && isDeadlock(error)) continue;
       throw error;

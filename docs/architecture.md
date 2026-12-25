@@ -201,7 +201,9 @@ Jobs must be safe to run twice.
 - `context` is the viewer's own ride, "Start → End", so neither person learns the other's addresses. It has no date, because "Tomorrow" would soon be wrong.
 - The app connects to `/ws` and sends its access token as the first message, never in the URL.
 - Server events: `message.new`, `conversation.read`, `notification.new`, `ride.changed`. Sending uses REST, so there is one code path and retries are safe.
-- Connections are held in memory, which is correct for one server. Running several needs PostgreSQL `LISTEN/NOTIFY` or Redis.
+- Connections are held in memory, which is correct for one server. Running several needs PostgreSQL `LISTEN/NOTIFY` or Redis. Jobs run in the server process by default, so their events reach open apps; a separate `npm run worker` cannot send them yet.
+- **How it is built (Phase 7).** `conversations` has one row per pair, with the two ids stored in order (a check and a unique key), so two people starting a chat together get one. `conversation_members` holds each person's own ride (the title) and how far they have read, as the `seq` of a message. `messages` are ordered by `seq`; paging asks for the ones before a message id. A repeated `clientId` from the same sender returns the first message (a partial unique index). Who may write is worked out by one query over requests and rides, shared by `canSend` and sending.
+- **Events** are queued with `afterCommit` while a transaction runs and sent after it commits, so an app never asks again before the change is visible. Sockets sign in with their first message, are pinged every 30 seconds, closed at token expiry (the app renews and reconnects), at sign-out, and for sending too much (more than 20 messages in 10 seconds, or over 4 KB).
 
 ## 11. Photos
 

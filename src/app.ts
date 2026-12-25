@@ -36,6 +36,11 @@ import { createRequestService, type RequestService } from './modules/requests/se
 import type { PushSender } from './providers/push/index.ts';
 import { createLocalPush } from './providers/push/local.ts';
 import { createJobs, type Jobs } from './jobs/index.ts';
+import { createHub } from './modules/chat/hub.ts';
+import { chatRoutes } from './modules/chat/routes.ts';
+import { createChatService } from './modules/chat/service.ts';
+import type { Who } from './modules/chat/socket.ts';
+import type { Hub } from './modules/chat/hub.ts';
 import { createMatchAlerts } from './modules/matching/alerts.ts';
 import { ratingRoutes } from './modules/ratings/routes.ts';
 import { createRatingService } from './modules/ratings/service.ts';
@@ -83,14 +88,21 @@ export interface AppDependencies {
   push?: PushSender;
 }
 
-/** The app, and the background jobs built from the same services (see src/worker.ts). */
-export type KarpoolApp = Express & { locals: { jobs: Jobs } };
+/** The app, the background jobs and the socket's parts, built from the same services. */
+export type KarpoolApp = Express & {
+  locals: {
+    jobs: Jobs;
+    /** What the WebSocket at /ws needs (see src/server.ts). */
+    realtime: { hub: Hub; authenticate: (accessToken: string) => Promise<Who> };
+  };
+};
 
 export function createApp(dependencies: AppDependencies): KarpoolApp {
   const { config, logger, db, pingDatabase, now = () => new Date() } = dependencies;
   // Requests need rides, and rides and accounts must tell requests when they change.
   // These stand in until the request service exists, a few lines below.
   const late: { requests?: RequestService; daily?: DailyRides } = {};
+  const hub = createHub();
   // Daily rides are posted right after a change. If the map service is down they wait for the hourly job.
   const postDaily = async (userId: string) => {
     try {
@@ -142,8 +154,16 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
     tokens: createTokens(config.JWT_SECRET, config.ACCESS_TOKEN_MINUTES, now),
     limiter,
     now,
+    sessionEnded: (sessionId) => hub.closeSession(sessionId),
   });
   const requireAuth = createRequireAuth(auth);
+  app.locals.realtime = {
+    hub,
+    authenticate: async (token: string): Promise<Who> => {
+      const { sessionId, user, expiresAt } = await auth.authenticate(token);
+      return { userId: user.id, sessionId, expiresAt };
+    },
+  };
   app.use(authRoutes(auth, requireAuth));
   app.use(userRoutes(users, requireAuth));
   const commutes = createCommuteService(db, postDaily);
@@ -195,6 +215,7 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
   const notifications = createNotificationService(
     db,
     dependencies.push ?? createLocalPush(logger, config),
+    hub,
   );
   late.requests = createRequestService({
     db,
@@ -229,6 +250,7 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
   app.use(matchingRoutes(matching, requireAuth));
   app.use(requestRoutes(late.requests, requireAuth));
   app.use(notificationRoutes(notifications, requireAuth, now));
+  app.use(chatRoutes(createChatService({ db, realtime: hub, limiter, now }), requireAuth));
   app.use(safetyRoutes(createSafetyService(db, late.requests), requireAuth));
   app.use(peopleRoutes(createPeopleService(db), requireAuth));
   app.use(companyRoutes(workEmail, requireAuth));

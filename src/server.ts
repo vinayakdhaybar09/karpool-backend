@@ -3,6 +3,7 @@ import { createApp } from './app.ts';
 import { ConfigError, loadConfig, readEnvFile } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { createLogger } from './http/logging.ts';
+import { attachSocket } from './modules/chat/socket.ts';
 import { startWorker } from './worker.ts';
 
 async function start() {
@@ -14,6 +15,7 @@ async function start() {
   });
   const app = createApp({ config, logger, db: database.orm, pingDatabase: database.ping });
   const server = createServer(app);
+  const socket = attachSocket(server, app.locals.realtime);
   const worker = config.JOBS_IN_SERVER
     ? await startWorker({
         jobs: app.locals.jobs,
@@ -38,6 +40,8 @@ async function start() {
     stopping = true;
     logger.info(`${signal}: shutting down`);
     setTimeout(() => process.exit(1), 10_000).unref();
+    // Open sockets would keep the server from closing.
+    void socket.close();
     server.close(() => {
       (worker?.stop() ?? Promise.resolve())
         .catch(() => {})

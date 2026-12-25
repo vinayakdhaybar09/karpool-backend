@@ -3,6 +3,7 @@ import { expect, vi } from 'vitest';
 import type { AppDependencies, KarpoolApp } from '../src/app.ts';
 import { createApp } from '../src/app.ts';
 import { createServer } from 'node:http';
+import { attachSocket, type SocketOptions, type SocketServer } from '../src/modules/chat/socket.ts';
 import type { AddressInfo } from 'node:net';
 import { rides, users } from '../src/db/schema.ts';
 import { distanceM, pathLengthM, type Point } from '../src/lib/geo.ts';
@@ -92,10 +93,14 @@ export function scenario(extra: Partial<AppDependencies> = {}) {
   const later = (minutes: number) => new Date(START + minutes * 60_000).toISOString();
   let app: KarpoolApp;
   let server: ReturnType<typeof createServer>;
+  let socket: SocketServer;
   let base = '';
   let phones = 0;
 
-  async function open(routing: RoutingProvider = straight) {
+  async function open(
+    routing: RoutingProvider = straight,
+    socketOptions: Partial<Pick<SocketOptions, 'authWaitMs' | 'pingMs'>> = {},
+  ) {
     app = createApp(
       dependencies({
         now,
@@ -105,10 +110,14 @@ export function scenario(extra: Partial<AppDependencies> = {}) {
       }),
     );
     server = createServer(app);
+    socket = attachSocket(server, { ...app.locals.realtime, now, ...socketOptions });
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   }
-  const close = () => new Promise<void>((done) => void server.close(() => done()));
+  const close = async () => {
+    await socket.close();
+    await new Promise<void>((done) => void server.close(() => done()));
+  };
 
   async function call(method: string, path: string, body?: object, token?: string) {
     const res = await fetch(base + path, {
@@ -201,6 +210,9 @@ export function scenario(extra: Partial<AppDependencies> = {}) {
     notificationsOf,
     job,
     jobs: () => app.locals.jobs,
+    realtime: () => app.locals.realtime,
+    socketUrl: () => `${base.replace('http', 'ws')}/ws`,
+    openSockets: () => socket.open(),
     setTime: (ms: number) => {
       time = ms;
     },

@@ -1,3 +1,4 @@
+import { transact } from '../../db/locks.ts';
 import { sql } from 'drizzle-orm';
 import type { Orm } from '../../db/client.ts';
 import { removeTravel } from '../rides/repository.ts';
@@ -156,7 +157,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
         ...(photoUrl === '' && { photoKey: null }),
         ...company,
       };
-      await db.transaction(async (tx) => {
+      await transact(db, async (tx) => {
         await createUserRepository(tx).update(user.id, change);
         // The tick belongs to the company it was earned for.
         if (company) await createCompanyRepository(tx).removeWorkEmail(user.id);
@@ -175,7 +176,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
         throw new HttpError(400, 'You need to be 18 or older.');
       }
       const { vehicles, emergencyContact, birthDate, ...rest } = patch;
-      await db.transaction(async (tx) => {
+      await transact(db, async (tx) => {
         const scoped = createUserRepository(tx);
         await scoped.saveProfile(userId, {
           ...rest,
@@ -218,7 +219,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
     },
 
     async deleteAccount(user: UserRow): Promise<void> {
-      await db.transaction(async (tx) => {
+      await transact(db, async (tx) => {
         await hooks?.closeTravel(tx, user.id);
         await createCompanyRepository(tx).removeWorkEmail(user.id);
         await createCommuteService(tx).remove(user.id);

@@ -1,3 +1,4 @@
+import { transact } from '../../db/locks.ts';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import type { Orm } from '../../db/client.ts';
 import { rides } from '../../db/schema.ts';
@@ -49,7 +50,7 @@ export function createMatchAlerts(deps: AlertDependencies) {
           for (const row of rows) others.add(row.rideId);
         }
         for (const otherId of others) {
-          sent += await db.transaction(async (tx: Orm) => {
+          sent += await transact(db, async (tx: Orm) => {
             const [other] = await tx.select().from(rides).where(eq(rides.id, otherId));
             if (!other || other.status !== 'upcoming' || other.startedAt) return 0;
             const stored = await notifications.notify(tx, {

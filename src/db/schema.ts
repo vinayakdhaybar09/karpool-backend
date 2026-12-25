@@ -1,5 +1,6 @@
 // Change tables only through a new migration: npm run db:generate.
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -439,4 +440,69 @@ export const commuteRoutes = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.leg] })],
+);
+
+/**
+ * One chat per pair of people. The two ids are stored in order, so that the pair has one row
+ * however it was started, even by both people at the same moment.
+ */
+export const conversations = pgTable(
+  'conversations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userLow: uuid('user_low')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    userHigh: uuid('user_high')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('conversations_one_per_pair').on(t.userLow, t.userHigh),
+    check('conversations_ordered', sql`${t.userLow} < ${t.userHigh}`),
+    index('conversations_high').on(t.userHigh),
+  ],
+);
+
+/** Each person's side of a chat: which of their rides it is about, and how far they have read. */
+export const conversationMembers = pgTable(
+  'conversation_members',
+  {
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    userId: owner(),
+    /** The member's own ride. Its places are the chat's title for them, never the other person's. */
+    rideId: uuid('ride_id').references(() => rides.id, { onDelete: 'set null' }),
+    /** The `seq` of the last message they have read. */
+    readSeq: bigint('read_seq', { mode: 'number' }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.conversationId, t.userId] })],
+);
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** A stable order that never repeats, unlike a timestamp. Paging uses it. */
+    seq: bigint('seq', { mode: 'number' }).notNull().unique().generatedAlwaysAsIdentity(),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    senderId: uuid('sender_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    /** Chosen by the app, so that sending again after a lost reply stores the message once. */
+    clientId: text('client_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('messages_conversation').on(t.conversationId, t.seq),
+    uniqueIndex('messages_one_per_client_id')
+      .on(t.conversationId, t.senderId, t.clientId)
+      .where(sql`${t.clientId} is not null`),
+    check('messages_text_length', sql`char_length(${t.text}) between 1 and 1000`),
+  ],
 );

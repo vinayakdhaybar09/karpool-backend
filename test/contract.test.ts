@@ -1,7 +1,10 @@
+import express from 'express';
+import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { ApiDocument } from '../src/http/openapi.ts';
 import { contractDifferences } from '../src/modules/contract/compare.ts';
+import { notBuiltRoutes } from '../src/modules/contract/not-built.ts';
 import { operationsOf, readAppContract, type Contract } from '../src/modules/contract/contract.ts';
 import { dependencies, serve, testConfig } from './helpers.ts';
 
@@ -25,10 +28,26 @@ describe('parts not built yet', () => {
   });
 
   it('gives lists as [] and the rest as 501', async () => {
-    expect(await (await api.request('/conversations')).json()).toEqual([]);
     const res = await api.request('/referrals/me');
     expect(res.status).toBe(501);
     expect(await res.json()).toEqual({ status: 501, message: 'This part is not built yet.' });
+  });
+
+  it('answers a list that is not built with [], from the stand-in itself', async () => {
+    const list = {
+      responses: { '200': { content: { 'application/json': { schema: { type: 'array' } } } } },
+    };
+    const fake = { paths: { '/things': { get: list } } } as unknown as Contract;
+    const empty = { paths: {} } as unknown as ApiDocument;
+    const server = express().use(notBuiltRoutes(fake, empty)).listen(0, '127.0.0.1');
+    await new Promise((done) => server.once('listening', done));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/things`);
+      expect(await res.json()).toEqual([]);
+    } finally {
+      server.close();
+    }
   });
 
   it('will not start in production while any are left', () => {

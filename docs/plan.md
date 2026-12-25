@@ -1,6 +1,6 @@
 # Backend plan
 
-**Status: Phase 6 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
+**Status: Phase 7 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
 
 | # | Phase | Needs an account? | Status |
 |---|---|---|---|
@@ -11,7 +11,7 @@
 | 4 | [Matching and safety](#phase-4-matching-and-safety) | No | Done |
 | 5 | [Requests, seats and notifications](#phase-5-requests-seats-and-notifications) | No | Done |
 | 6 | [Ride day: start, end, ratings and daily rides](#phase-6-ride-day) | No | Done |
-| 7 | [Chat](#phase-7-chat) | No | Not started |
+| 7 | [Chat](#phase-7-chat) | No | Done |
 | 8 | [Buying Prime and referrals, with test payments](#phase-8-buying-prime-and-referrals) | No | Not started |
 | 9 | [Photos on local storage](#phase-9-photos-on-local-storage) | No | Not started |
 | 10 | [Cloud: Neon, Render, S3, Sentry](#phase-10-cloud) | Yes: free, except AWS (card) and paid Render | Not started |
@@ -572,6 +572,8 @@ same moment as the job, and retries after a failure. Do not commit until I say s
 - One WebSocket connection while signed in and in the foreground. It updates the RTK Query cache.
 - With a server set, no more asking every 5 and 3 seconds. Refetch after reconnecting.
 - Load older messages when scrolling up.
+
+**What was built.** Everything above, plus: `npm run demo -- write [text]` (a sample person writes to you; it opens the chat first if needed). Events are `message.new`, `conversation.read`, `notification.new` and `ride.changed`; the last two carry no content, only "ask again". The app opens the socket when it is signed in and in front, reconnects with growing delays, and with a server set it no longer polls. Decisions A29 to A33 are in `docs/decisions.md`.
 
 **How to test**
 1. Send messages both ways: they arrive at once and the badge updates.

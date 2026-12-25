@@ -1,3 +1,4 @@
+import { transact } from '../../db/locks.ts';
 import { and, asc, desc, eq, gt, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Orm } from '../../db/client.ts';
@@ -232,7 +233,7 @@ export function createRideService(deps: RideDependencies) {
       };
 
       // Tapping "Post" again on a slow connection must not post twice.
-      return db.transaction(async (tx) => {
+      return transact(db, async (tx) => {
         // One post at a time for a person, so two arriving together cannot both get through.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
         const recent = await tx
@@ -311,7 +312,7 @@ export function createRideService(deps: RideDependencies) {
           current.priceCents,
         ),
       };
-      return db.transaction(async (tx) => {
+      return transact(db, async (tx) => {
         // Lock first: a seat accepted a moment ago must stop this edit.
         const [locked] = await tx
           .select()
