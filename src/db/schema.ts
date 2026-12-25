@@ -584,3 +584,29 @@ export const messages = pgTable(
     check('messages_text_length', sql`char_length(${t.text}) between 1 and 1000`),
   ],
 );
+
+/**
+ * A photo sent to the server. It starts `pending` (the address was given out), becomes `ready`
+ * once the file arrived and was cleaned, and `used` once a profile or vehicle saved it.
+ * Unused ones are deleted after a day. The file's name is the key, and it is the only name
+ * anyone sees: `/photos/<key>`.
+ */
+export const uploads = pgTable(
+  'uploads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: owner(),
+    key: text('key').notNull().unique(),
+    status: text('status', { enum: ['pending', 'ready', 'used'] })
+      .notNull()
+      .default('pending'),
+    /** Where it will be used: a profile photo is kept smaller than a car's. */
+    kind: text('kind', { enum: ['profile', 'vehicle'] })
+      .notNull()
+      .default('vehicle'),
+    /** What the phone said it would send. The real type is read from the file itself. */
+    contentType: text('content_type').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('uploads_status_created').on(t.status, t.createdAt)],
+);

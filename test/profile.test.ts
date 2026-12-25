@@ -82,7 +82,7 @@ describe('onboarding', () => {
   it('shows a commute only once it is finished, and returns everything', async () => {
     const me = await signIn();
     expect((await me.get()).body).toMatchObject({ firstName: '', companyName: null });
-    await me.profile({ ...profile, inviteCode: 'KARP1234', photoUrl: 'file:///x.jpg' });
+    await me.profile({ ...profile, inviteCode: 'KARP1234' });
     expect((await me.get()).body.commute).toBeUndefined();
     await me.details({ vehicles: { car, bike: null } });
     expect((await me.commute(commute)).status).toBe(200);

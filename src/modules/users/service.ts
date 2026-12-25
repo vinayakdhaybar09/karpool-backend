@@ -11,6 +11,11 @@ import { ratingColumns, shownRating } from '../ratings/stats.ts';
 import { latestBirthDate, type Details, type DetailsPatch } from './details.ts';
 import { createUserRepository, type UserChange, type UserRow } from './repository.ts';
 import type { ProfileUpdate, UserResponse } from './schemas.ts';
+import type { UploadService } from '../uploads/service.ts';
+import { photoPath } from '../uploads/keys.ts';
+
+/** What accounts need from photos. Filled in by the uploads module, which is made after this one. */
+export type Photos = Pick<UploadService, 'claim' | 'release' | 'removeAll'>;
 
 export const TERMS_VERSION = '2026-12';
 
@@ -23,7 +28,13 @@ export interface UserHooks {
   changed?(userId: string): Promise<void>;
 }
 
-export function createUserService(db: Orm, now: () => Date, secret: string, hooks?: UserHooks) {
+export function createUserService(
+  db: Orm,
+  now: () => Date,
+  secret: string,
+  hooks?: UserHooks,
+  photos?: Photos,
+) {
   const repository = createUserRepository(db);
   const companies = createCompanyRepository(db);
   const commutes = createCommuteService(db);
@@ -42,6 +53,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
         fuel,
         color,
         insuranceUntil: insuranceUntil ?? '',
+        photoUri: photoPath(row.photoKey),
       } as NonNullable<Details['vehicles']['car']>;
     };
     return {
@@ -108,6 +120,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
       firstName: user.firstName,
       lastName: user.lastName,
       phone: user.phone ?? '',
+      photoUrl: photoPath(user.photoKey),
       workEmailVerified: verified,
       gender: user.gender ?? undefined,
       commuteRole: user.commuteRole ?? undefined,
@@ -153,11 +166,16 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
         ...(lastName !== undefined && { lastName }),
         ...(gender !== undefined && { gender }),
         ...(commuteRole !== undefined && { commuteRole }),
-        // Real photos arrive in Phase 9. Until then only removing one means anything.
-        ...(photoUrl === '' && { photoKey: null }),
         ...company,
       };
       await transact(db, async (tx) => {
+        if (photoUrl !== undefined) {
+          if (!photos) throw new Error('Photos are not ready yet.');
+          change.photoKey = await photos.claim(tx, user.id, photoUrl, user.photoKey, 'profile');
+          if (user.photoKey && user.photoKey !== change.photoKey) {
+            await photos.release(tx, user.id, [user.photoKey]);
+          }
+        }
         await createUserRepository(tx).update(user.id, change);
         // The tick belongs to the company it was earned for.
         if (company) await createCompanyRepository(tx).removeWorkEmail(user.id);
@@ -191,6 +209,13 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
                 `Someone is confirmed on an upcoming ride in your ${type === 'bike' ? 'motorcycle' : 'car'}. Cancel that ride first.`,
               );
             }
+            // A vehicle sent without a photo has none. A removed vehicle takes its photo with it.
+            const before = await scoped.vehiclePhotoKey(userId, type);
+            let photoKey: string | null = null;
+            if (vehicle) {
+              if (!photos) throw new Error('Photos are not ready yet.');
+              photoKey = await photos.claim(tx, userId, vehicle.photoUri ?? '', before, 'vehicle');
+            }
             await scoped.saveVehicle(
               userId,
               type,
@@ -201,8 +226,10 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
                 fuel: vehicle.fuel,
                 color: vehicle.color,
                 insuranceUntil: vehicle.insuranceUntil || null,
+                photoKey,
               },
             );
+            if (before && before !== photoKey) await photos?.release(tx, userId, [before]);
           }
         }
         if (emergencyContact !== undefined) {
@@ -226,6 +253,7 @@ export function createUserService(db: Orm, now: () => Date, secret: string, hook
         await removeTravel(tx, user.id);
         await createSessionRepository(tx).revokeAll(user.id, now());
         if (user.phone) await createCodeStore(tx, secret, now).forget('sms', user.phone);
+        await photos?.removeAll(tx, user.id);
         await createUserRepository(tx).erase(user.id, now());
       });
     },

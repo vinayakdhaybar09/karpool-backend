@@ -12,6 +12,7 @@ export const testConfig: AppDependencies['config'] = {
   ACCESS_TOKEN_MINUTES: 15,
   MIN_APP_VERSION: '1.0.0',
   ORS_BASE_URL: 'https://api.heigit.org',
+  STORAGE_DIR: './storage-test',
 };
 
 let database: ReturnType<typeof createDatabase> | undefined;

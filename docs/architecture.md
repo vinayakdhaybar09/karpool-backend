@@ -213,6 +213,8 @@ Jobs must be safe to run twice.
 - `url` is a permanent address on this server with a random name, `/photos/<name>`. It redirects to a short-lived storage address. The app stores the address on the phone, so an address that expired would break the picture.
 - When it is saved, the server checks that the file is the person's own, reads the image, makes it smaller, and removes hidden data such as location.
 - An empty `photoUrl` removes the photo.
+- **How it is built (Phase 9).** `FileStore` (`src/providers/files`) is shaped like S3 with presigned addresses; the local version keeps files in `STORAGE_DIR` (default `./storage`) and signs its own `PUT /uploads/<key>` and `GET /files/<key>` addresses (HMAC with the server secret, 15 and 5 minutes). It refuses production. `uploads` rows go `pending` (address given) → `ready` (file arrived and was cleaned) → `used` (saved on a profile or vehicle), and users and vehicles keep only the key (`photo_key`). The server returns `/photos/<key>`; the app adds the server's address. Saving takes a row lock on the upload, so two saves cannot take the same photo. Files are removed after commit, and anything missed is caught by the daily clean-up.
+- **Who sees what.** Profile photos come with matches, requests, ride people, chats and profile pages, which already hide blocked people; on a confirmed seat a block hides the photos too. The car photo is only on `GET /rides/{rideId}/people`, for a rider whose seat is accepted.
 
 ## 12. Deleting an account
 

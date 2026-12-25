@@ -66,7 +66,7 @@ Everything here adds to the contract. Nothing is removed, so the mock keeps work
 | K7 | **Done in Phase 7.** `clientId` on a message, `before` and `limit` on messages, `POST /conversations/{id}/read`, a WebSocket | Safe retries, long chats, no polling | 7 |
 | K8 | **Done in Phase 8.** `GET /transactions` | The Transactions screen can only show the current plan | 8 |
 | K9 | **Done in Phase 8.** `tax` in a quote may be `null`, shown as "Added at checkout" | Sales tax depends on an address the app never asks for. Stripe asks for it on its page | 8 |
-| K10 | `photoUrl` on matches, chats and the confirmed driver's vehicle | Photos can be uploaded, but only the profile page can show one. The vehicle photo says "Riders spot you faster at pickup", and riders never get it | 9 |
+| K10 | `photoUrl` on matches, chats and the confirmed driver's vehicle | Photos can be uploaded, but only the profile page can show one. The vehicle photo says "Riders spot you faster at pickup", and riders never get it | 9, done |
 | K11 | `POST /push-tokens`, `DELETE /push-tokens/{id}` | Push | 13 |
 
 ## 5. Rules the server must hold
@@ -117,7 +117,7 @@ Pickup is "the point on the driver's route nearest the rider's start". If the ri
 | F2 | "The day before" is wrong for drivers too: rides are posted 7 days ahead | `CommuteSet.tsx` | Change the text | 6, done |
 | F3 | A refused cancel always says "Try again in a moment", hiding the reason | `RideActionsSheet.tsx` | Show the server's message | 3, done |
 | F4 | Choosing another company after verifying still shows the tick | `WorkEmailScreen.tsx` | Solved by K2 (done in Phase 2) | 2 |
-| F5 | "Bike" is still used for motorcycle, with a bicycle icon | `VehiclesScreen.tsx`, `VehicleScreen.tsx` | Text and icon | 9 |
+| F5 | "Bike" is still used for motorcycle, with a bicycle icon | `VehiclesScreen.tsx`, `VehicleScreen.tsx` | Text and icon | 9, done |
 | F6 | After acceptance, the ride page and map show the rider the driver's exact start and end | mock `privateView()`, `RideTimeline.tsx` | Keep them rough, as before acceptance. Pickup and drop stay exact | 5, done |
 
 ## 7. Calculations in the app

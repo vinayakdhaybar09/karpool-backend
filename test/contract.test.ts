@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { ApiDocument } from '../src/http/openapi.ts';
 import { contractDifferences } from '../src/modules/contract/compare.ts';
+import { errorHandler } from '../src/http/errors.ts';
 import { notBuiltRoutes } from '../src/modules/contract/not-built.ts';
 import { operationsOf, readAppContract, type Contract } from '../src/modules/contract/contract.ts';
 import { dependencies, serve, testConfig } from './helpers.ts';
@@ -28,9 +29,23 @@ describe('parts not built yet', () => {
   });
 
   it('gives lists as [] and the rest as 501', async () => {
-    const res = await api.request('/uploads', { method: 'POST' });
-    expect(res.status).toBe(501);
-    expect(await res.json()).toEqual({ status: 501, message: 'This part is not built yet.' });
+    const fake = {
+      paths: { '/things': { post: { responses: { '200': {} } } } },
+    } as unknown as Contract;
+    const empty = { paths: {} } as unknown as ApiDocument;
+    const server = express()
+      .use(notBuiltRoutes(fake, empty))
+      .use(errorHandler)
+      .listen(0, '127.0.0.1');
+    await new Promise((done) => server.once('listening', done));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/things`, { method: 'POST' });
+      expect(res.status).toBe(501);
+      expect(await res.json()).toEqual({ status: 501, message: 'This part is not built yet.' });
+    } finally {
+      server.close();
+    }
   });
 
   it('answers a list that is not built with [], from the stand-in itself', async () => {
@@ -50,10 +65,10 @@ describe('parts not built yet', () => {
     }
   });
 
-  it('will not start in production while any are left', () => {
+  it('will not start in production with a local stand-in (Phase 10 adds the real ones)', () => {
     expect(() =>
       createApp({ ...dependencies(), config: { ...testConfig, NODE_ENV: 'production' } }),
-    ).toThrow(/not built yet/);
+    ).toThrow(/not allowed in production/);
   });
 });
 

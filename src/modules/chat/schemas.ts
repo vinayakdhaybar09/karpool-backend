@@ -14,6 +14,7 @@ export const conversationSchema = z
     name: z.string(),
     company: z.string().optional(),
     role: z.string().optional(),
+    photoUrl: z.string().optional(),
     gender: personSchema.shape.gender,
     workEmailVerified: z.boolean(),
     context: z.string().describe('Which ride it is about'),

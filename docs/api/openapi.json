@@ -230,6 +230,10 @@
           },
           "company": { "type": "string" },
           "role": { "type": "string" },
+          "photoUrl": {
+            "type": "string",
+            "description": "Their profile photo: a path on this server"
+          },
           "rating": { "type": "number" },
           "reviews": { "type": "integer" },
           "tier": { "type": "string", "enum": ["gold", "platinum"] },
@@ -554,7 +558,11 @@
               "model": { "type": "string" },
               "color": { "type": "string" },
               "plate": { "type": "string" },
-              "state": { "type": "string" }
+              "state": { "type": "string" },
+              "photoUrl": {
+                "type": "string",
+                "description": "The car photo, shown only to an accepted rider"
+              }
             },
             "required": ["model", "color", "plate", "state"],
             "description": "Only the driver's, and only to an accepted rider"
@@ -582,6 +590,7 @@
           "name": { "type": "string" },
           "company": { "type": "string" },
           "role": { "type": "string" },
+          "photoUrl": { "type": "string" },
           "gender": {
             "type": "string",
             "enum": ["female", "male", "non-binary", "undisclosed"]
@@ -670,6 +679,10 @@
           "firstName": { "type": "string" },
           "lastName": { "type": "string" },
           "phone": { "type": "string" },
+          "photoUrl": {
+            "type": "string",
+            "description": "A path on this server: /photos/<name>"
+          },
           "workEmailVerified": { "type": "boolean" },
           "gender": {
             "type": "string",
@@ -778,7 +791,11 @@
                           { "type": "string", "enum": [""] }
                         ]
                       },
-                      "photoUri": { "type": "string", "maxLength": 2000 }
+                      "photoUri": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "description": "The address given by POST /uploads"
+                      }
                     },
                     "required": ["model", "plate", "state", "fuel", "color"]
                   },
@@ -821,7 +838,11 @@
                           { "type": "string", "enum": [""] }
                         ]
                       },
-                      "photoUri": { "type": "string", "maxLength": 2000 }
+                      "photoUri": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "description": "The address given by POST /uploads"
+                      }
                     },
                     "required": ["model", "plate", "state", "fuel", "color"]
                   }
@@ -1603,6 +1624,73 @@
                     }
                   },
                   "required": ["code", "joined", "milestones"]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error. The app shows `message` to the user as it is.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/uploads": {
+      "post": {
+        "tags": ["Photos"],
+        "summary": "Get an address to upload a photo to",
+        "description": "JPEG, PNG or WebP, 5 MB at most. The file is turned upright, made smaller and stripped of location data when it arrives.",
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contentType": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "e.g. image/jpeg"
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 5242880
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["profile", "vehicle"],
+                    "description": "What it is for. A profile photo is kept at 800 px, a car at 1600. Default: vehicle"
+                  }
+                },
+                "required": ["contentType", "sizeBytes"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "uploadUrl": {
+                      "type": "string",
+                      "description": "Send the file here with PUT"
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "The address to save on the profile or vehicle"
+                    }
+                  },
+                  "required": ["uploadUrl", "url"]
                 }
               }
             }
@@ -2969,7 +3057,11 @@
                               { "type": "string", "enum": [""] }
                             ]
                           },
-                          "photoUri": { "type": "string", "maxLength": 2000 }
+                          "photoUri": {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "description": "The address given by POST /uploads"
+                          }
                         },
                         "required": ["model", "plate", "state", "fuel", "color"]
                       },
@@ -3012,7 +3104,11 @@
                               { "type": "string", "enum": [""] }
                             ]
                           },
-                          "photoUri": { "type": "string", "maxLength": 2000 }
+                          "photoUri": {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "description": "The address given by POST /uploads"
+                          }
                         },
                         "required": ["model", "plate", "state", "fuel", "color"]
                       }

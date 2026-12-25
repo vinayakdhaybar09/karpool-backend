@@ -29,6 +29,8 @@ const schema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((v) => v === 'true'),
+    /** Where the local file store keeps photos. Never used in production (Phase 10 adds S3). */
+    STORAGE_DIR: z.string().trim().min(1).default('./storage'),
     MIN_APP_VERSION: z
       .string()
       .regex(/^\d+\.\d+\.\d+$/, 'must look like 1.0.0')

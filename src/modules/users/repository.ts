@@ -78,6 +78,14 @@ export function createUserRepository(db: Orm) {
         });
     },
 
+    async vehiclePhotoKey(userId: string, type: 'car' | 'bike'): Promise<string | null> {
+      const [row] = await db
+        .select({ key: vehicles.photoKey })
+        .from(vehicles)
+        .where(and(eq(vehicles.userId, userId), eq(vehicles.type, type)));
+      return row?.key ?? null;
+    },
+
     async hasVehicle(userId: string, type: 'car' | 'bike'): Promise<boolean> {
       const [row] = await db
         .select({ id: vehicles.id })

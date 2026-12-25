@@ -11,3 +11,4 @@ coverage/
 
 # Photos stored on disk in local development (Phase 9)
 storage/
+storage-test/

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Orm } from '../../db/client.ts';
 import { blocks, profiles, rides, users, workEmails } from '../../db/schema.ts';
 import { shortName } from '../../lib/names.ts';
+import { photoPath } from '../uploads/keys.ts';
 import { HttpError } from '../../http/errors.ts';
 import { ratingColumns, shownRating } from '../ratings/stats.ts';
 import type { Person } from './schemas.ts';
@@ -52,6 +53,7 @@ export function createPeopleService(db: Orm) {
         gender: user.gender ?? 'undisclosed',
         company: user.companyName || undefined,
         role: row.designation || undefined,
+        photoUrl: photoPath(user.photoKey),
         // Shown only from the third rating.
         ...shownRating(Number(stats?.reviews ?? 0), stats?.rating_avg ?? null),
         workEmailVerified: row.verified,

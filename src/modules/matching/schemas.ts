@@ -26,6 +26,7 @@ export const matchSchema = z
     name: z.string().describe('First name and last initial'),
     company: z.string().optional(),
     role: z.string().optional(),
+    photoUrl: z.string().optional().describe('Their profile photo: a path on this server'),
     rating: z.number().optional(),
     reviews: z.number().int(),
     tier: z.enum(['gold', 'platinum']).optional(),

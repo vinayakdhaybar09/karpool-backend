@@ -44,7 +44,13 @@ export const ridePersonSchema = z
       .optional()
       .describe('E.164. Only while the ride is upcoming, and only if they share it'),
     vehicle: z
-      .object({ model: z.string(), color: z.string(), plate: z.string(), state: z.string() })
+      .object({
+        model: z.string(),
+        color: z.string(),
+        plate: z.string(),
+        state: z.string(),
+        photoUrl: z.string().optional().describe('The car photo, shown only to an accepted rider'),
+      })
       .optional()
       .describe("Only the driver's, and only to an accepted rider"),
     canRate: z.boolean().describe('True while you still owe them a rating'),
