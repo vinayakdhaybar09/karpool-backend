@@ -64,6 +64,20 @@
       "when": 1798196082159,
       "tag": "0008_payments_referrals",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798204803204,
+      "tag": "0009_uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798206723171,
+      "tag": "0010_upload_kind",
+      "breakpoints": true
     }
   ]
 }

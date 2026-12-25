@@ -12,6 +12,7 @@ export function loadDocument() {
       ACCESS_TOKEN_MINUTES: 15,
       MIN_APP_VERSION: '1.0.0',
       ORS_BASE_URL: 'https://api.heigit.org',
+      STORAGE_DIR: './storage',
     },
     logger: createLogger('silent'),
     db: createDatabase('postgres://unused@127.0.0.1:1/unused').orm,

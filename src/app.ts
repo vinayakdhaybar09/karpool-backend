@@ -24,6 +24,10 @@ import { paymentRoutes } from './modules/payments/routes.ts';
 import { createPaymentService, type PaymentService } from './modules/payments/service.ts';
 import { referralRoutes } from './modules/referrals/routes.ts';
 import { createReferralService } from './modules/referrals/service.ts';
+import type { FileStore } from './providers/files/index.ts';
+import { createLocalFiles, localFileRoutes } from './providers/files/local.ts';
+import { uploadRoutes } from './modules/uploads/routes.ts';
+import { createUploadService, type UploadService } from './modules/uploads/service.ts';
 import type { PaymentProvider } from './providers/payments/index.ts';
 import { createLocalPayments, localPaymentRoutes } from './providers/payments/local.ts';
 import { createPrimeService } from './modules/prime/service.ts';
@@ -82,6 +86,7 @@ export interface AppDependencies {
     | 'MIN_APP_VERSION'
     | 'ORS_API_KEY'
     | 'ORS_BASE_URL'
+    | 'STORAGE_DIR'
   >;
   logger: Logger;
   db: Orm;
@@ -93,6 +98,7 @@ export interface AppDependencies {
   places?: PlacesProvider;
   push?: PushSender;
   payments?: PaymentProvider;
+  files?: FileStore;
 }
 
 /** The app, the background jobs and the socket's parts, built from the same services. */
@@ -108,7 +114,12 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
   const { config, logger, db, pingDatabase, now = () => new Date() } = dependencies;
   // Requests need rides, and rides and accounts must tell requests when they change.
   // These stand in until the request service exists, a few lines below.
-  const late: { requests?: RequestService; daily?: DailyRides; payments?: PaymentService } = {};
+  const late: {
+    requests?: RequestService;
+    daily?: DailyRides;
+    payments?: PaymentService;
+    uploads?: UploadService;
+  } = {};
   const hub = createHub();
   // Daily rides are posted right after a change. If the map service is down they wait for the hourly job.
   const postDaily = async (userId: string) => {
@@ -122,13 +133,38 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
     if (!late.requests) throw new Error('Requests are not ready yet.');
     return late.requests;
   };
-  const users = createUserService(db, now, config.JWT_SECRET, {
-    closeTravel: (tx, userId) => requestsNow().closeTravel(tx, userId),
-    vehicleInUse: (tx, userId, type) => requestsNow().vehicleInUse(tx, userId, type),
-    changed: postDaily,
-  });
+  const uploadsNow = () => {
+    if (!late.uploads) throw new Error('Uploads are not ready yet.');
+    return late.uploads;
+  };
+  const users = createUserService(
+    db,
+    now,
+    config.JWT_SECRET,
+    {
+      closeTravel: (tx, userId) => requestsNow().closeTravel(tx, userId),
+      vehicleInUse: (tx, userId, type) => requestsNow().vehicleInUse(tx, userId, type),
+      changed: postDaily,
+    },
+    {
+      claim: (tx, userId, url, current, kind) => uploadsNow().claim(tx, userId, url, current, kind),
+      release: (tx, userId, keys) => uploadsNow().release(tx, userId, keys),
+      removeAll: (tx, userId) => uploadsNow().removeAll(tx, userId),
+    },
+  );
   const app = express();
   app.use(requestLogger(logger));
+  // Photos arrive as raw bytes, so this comes before the JSON reader. The local store stands in for S3 and refuses production.
+  const limiter = createRateLimiter(db, now);
+  const localFiles = dependencies.files ? undefined : createLocalFiles(config, now);
+  late.uploads = createUploadService({
+    db,
+    files: dependencies.files ?? localFiles!,
+    limiter,
+    now,
+  });
+  if (localFiles)
+    app.use(localFileRoutes(localFiles, (key, bytes) => uploadsNow().receive(key, bytes)));
   // Helmet tells browsers to switch every request on a page to https. The dev server has no
   // https, so the test payment page's buttons would do nothing on a phone. Kept in production.
   app.use(
@@ -163,7 +199,6 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
   }
 
   // Made after the production check above: the local providers refuse to exist there.
-  const limiter = createRateLimiter(db, now);
   const auth = createAuthService({
     sessions: createSessionRepository(db),
     users,
@@ -183,6 +218,7 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
   };
   app.use(authRoutes(auth, requireAuth));
   app.use(userRoutes(users, requireAuth));
+  app.use(uploadRoutes(uploadsNow(), requireAuth));
   const commutes = createCommuteService(db, postDaily);
   app.use(commuteRoutes(commutes, requireAuth));
 
@@ -259,6 +295,7 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
     daily: late.daily,
     trips,
     alerts: createMatchAlerts({ db, notifications, now }),
+    uploads: uploadsNow(),
     now,
   });
   const referrals = createReferralService({

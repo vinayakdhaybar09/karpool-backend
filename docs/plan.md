@@ -1,6 +1,6 @@
 # Backend plan
 
-**Status: Phase 8 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
+**Status: Phase 9 done (tested by the owner on 2026-12-25).** Replanned on 2026-12-22 for the updated app (`frontend-gaps`, commit `042ea17`).
 
 | # | Phase | Needs an account? | Status |
 |---|---|---|---|
@@ -13,7 +13,7 @@
 | 6 | [Ride day: start, end, ratings and daily rides](#phase-6-ride-day) | No | Done |
 | 7 | [Chat](#phase-7-chat) | No | Done |
 | 8 | [Buying Prime and referrals, with test payments](#phase-8-buying-prime-and-referrals) | No | Done |
-| 9 | [Photos on local storage](#phase-9-photos-on-local-storage) | No | Not started |
+| 9 | [Photos on local storage](#phase-9-photos-on-local-storage) | No | Done |
 | 10 | [Cloud: Neon, Render, S3, Sentry](#phase-10-cloud) | Yes: free, except AWS (card) and paid Render | Not started |
 | 11 | [Stripe for Prime](#phase-11-stripe-for-prime) | Yes: free in test mode | Not started |
 | 12 | [Real email and SMS](#phase-12-real-email-and-sms) | Yes: a domain and paid Twilio | Not started |
@@ -741,6 +741,8 @@ installed SDK. Update the contract and mock together.
 Test wrong types, large files, someone else's file, metadata removal and clean-up. Do not commit until I say so.
 Finish with test steps and wait.
 ```
+
+**What was built.** Everything above, plus: files are cleaned when they arrive (upright, 800 px for a profile photo and 1600 px for a car, plain JPEG, no metadata), `POST /uploads` takes an optional `kind`, the app sends the picture's bytes straight from the picker (reading the file back with `fetch` returned "File not found" on a phone), and a refused photo is logged with its size, type and first bytes only. One new package: `sharp`. Decisions A39 to A41 are in `docs/decisions.md`.
 
 ---
 

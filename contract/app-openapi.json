@@ -387,6 +387,7 @@
                       "description": "E.164, e.g. +14155550100"
                     },
                     "photoUrl": {
+                      "description": "A path on the server: /photos/<name>",
                       "type": "string"
                     },
                     "workEmailVerified": {
@@ -960,6 +961,7 @@
                       "description": "E.164, e.g. +14155550100"
                     },
                     "photoUrl": {
+                      "description": "A path on the server: /photos/<name>",
                       "type": "string"
                     },
                     "workEmailVerified": {
@@ -1513,6 +1515,14 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 5242880
+                  },
+                  "kind": {
+                    "description": "What it is for: a profile photo is kept at 800 px, a car at 1600",
+                    "type": "string",
+                    "enum": [
+                      "profile",
+                      "vehicle"
+                    ]
                   }
                 },
                 "required": [
@@ -4336,6 +4346,10 @@
                           "role": {
                             "type": "string"
                           },
+                          "photoUrl": {
+                            "description": "Their profile photo: a path on the server, /photos/<name>",
+                            "type": "string"
+                          },
                           "rating": {
                             "type": "number"
                           },
@@ -4557,6 +4571,10 @@
                             "type": "string"
                           },
                           "state": {
+                            "type": "string"
+                          },
+                          "photoUrl": {
+                            "description": "The car photo: /photos/<name>",
                             "type": "string"
                           }
                         },
@@ -4913,6 +4931,10 @@
                         "type": "string"
                       },
                       "role": {
+                        "type": "string"
+                      },
+                      "photoUrl": {
+                        "description": "Their profile photo: a path on the server, /photos/<name>",
                         "type": "string"
                       },
                       "rating": {
@@ -5306,6 +5328,10 @@
                             "type": "string"
                           },
                           "role": {
+                            "type": "string"
+                          },
+                          "photoUrl": {
+                            "description": "Their profile photo: a path on the server, /photos/<name>",
                             "type": "string"
                           },
                           "rating": {
@@ -6583,6 +6609,9 @@
                       "role": {
                         "type": "string"
                       },
+                      "photoUrl": {
+                        "type": "string"
+                      },
                       "gender": {
                         "type": "string",
                         "enum": [
@@ -6711,6 +6740,9 @@
                       "type": "string"
                     },
                     "role": {
+                      "type": "string"
+                    },
+                    "photoUrl": {
                       "type": "string"
                     },
                     "gender": {

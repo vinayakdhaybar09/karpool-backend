@@ -26,6 +26,8 @@ export interface MatchRow {
   lastName: string;
   company: string | null;
   role: string | null;
+  /** Their profile photo, or null. Never a vehicle's. */
+  photoKey: string | null;
   lastActiveAt: Date | null;
   joinedAt: Date;
   verified: boolean;
@@ -98,7 +100,7 @@ export function matchQuery(
       c.depart_at,
       ${driver}.price_cents as price_cents,
       ${driving ? sql`c.seats` : sql`c.seats_left`} as seats,
-      u.first_name, u.last_name, u.company_name as company, p.designation as role,
+      u.first_name, u.last_name, u.company_name as company, p.designation as role, u.photo_key,
       u.last_active_at, u.created_at as joined_at,
       (we.user_id is not null) as verified,
       (select count(*)::int from rides x where x.user_id = c.user_id and x.status = 'completed') as completed,
@@ -195,6 +197,7 @@ export async function findMatches(
       lastName: String(row.last_name),
       company: (row.company as string | null) || null,
       role: (row.role as string | null) || null,
+      photoKey: (row.photo_key as string | null) || null,
       lastActiveAt: row.last_active_at ? date(row.last_active_at) : null,
       joinedAt: date(row.joined_at),
       verified: Boolean(row.verified),

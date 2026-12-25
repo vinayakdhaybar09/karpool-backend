@@ -16,6 +16,7 @@ import {
 import { HttpError } from '../../http/errors.ts';
 import type { RateLimiter } from '../../http/rate-limit.ts';
 import { shortName } from '../../lib/names.ts';
+import { photoPath } from '../uploads/keys.ts';
 import type { ChatMessage, Realtime } from './hub.ts';
 import type { Conversation } from './schemas.ts';
 
@@ -230,6 +231,7 @@ export function createChatService({ db, realtime, limiter, now }: ChatDependenci
         name: shortName(person.user.firstName, person.user.lastName),
         company: person.user.companyName || undefined,
         role: person.designation || undefined,
+        photoUrl: photoPath(person.user.photoKey),
         gender: person.user.gender ?? 'undisclosed',
         workEmailVerified: person.verified,
         context: (r.rideId && titleOf.get(r.rideId)) || '',

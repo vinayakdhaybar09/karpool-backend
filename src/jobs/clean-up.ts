@@ -1,16 +1,17 @@
 import { and, eq, isNotNull, lt, or } from 'drizzle-orm';
 import type { Orm } from '../db/client.ts';
 import { rateLimits, rides, routeOptions, sessions, verificationCodes } from '../db/schema.ts';
+import type { UploadService } from '../modules/uploads/service.ts';
 import { addDays } from '../lib/zoned.ts';
 
 const DAY = 24 * 3_600_000;
 
 /**
  * Housekeeping, once a day: old codes, route options, sessions, rate-limit counters, and cancelled
- * daily rides whose day has passed. Uploads join in Phase 9. It looks across tables on purpose:
+ * daily rides whose day has passed, and photos that were sent but never saved. It looks across tables on purpose:
  * nothing here is read by anyone, it only removes what is no longer needed.
  */
-export async function cleanUp(db: Orm, now: Date) {
+export async function cleanUp(db: Orm, now: Date, uploads?: Pick<UploadService, 'removeUnused'>) {
   const codes = await db
     .delete(verificationCodes)
     .where(lt(verificationCodes.expiresAt, now))
@@ -50,5 +51,6 @@ export async function cleanUp(db: Orm, now: Date) {
     sessions: oldSessions.length,
     counters: counters.length,
     dailyRides: gone.length,
+    photos: (await uploads?.removeUnused()) ?? 0,
   };
 }

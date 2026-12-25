@@ -2,6 +2,7 @@ import type { RoadStep } from '../../db/schema.ts';
 import type { Point } from '../../lib/geo.ts';
 import { HttpError } from '../../http/errors.ts';
 import { shortName } from '../../lib/names.ts';
+import { photoPath } from '../uploads/keys.ts';
 import type { WorkEmailService } from '../companies/service.ts';
 import type { RideService } from '../rides/service.ts';
 import { shownRating } from '../ratings/stats.ts';
@@ -60,6 +61,7 @@ export function shapeMatch(row: MatchRow, viewerNeedsSeat: boolean, now: Date): 
     name: shortName(row.firstName, row.lastName),
     company: row.company ?? undefined,
     role: row.role ?? undefined,
+    photoUrl: photoPath(row.photoKey),
     // Shown only from the third rating. A tier is never shown.
     ...shownRating(row.reviews, row.ratingAvg),
     workEmailVerified: row.verified,

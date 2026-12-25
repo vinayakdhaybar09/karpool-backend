@@ -32,6 +32,7 @@ export const userSchema = z
     firstName: z.string(),
     lastName: z.string(),
     phone: z.string(),
+    photoUrl: z.string().optional().describe('A path on this server: /photos/<name>'),
     workEmailVerified: z.boolean(),
     gender: gender.optional(),
     commuteRole: role.optional(),

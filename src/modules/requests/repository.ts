@@ -6,6 +6,7 @@ import type { MatchRow } from '../matching/repository.ts';
 import { shapeMatch } from '../matching/service.ts';
 import { RATING_WINDOW_MS, ratingColumns } from '../ratings/stats.ts';
 import type { RideRow } from '../rides/service.ts';
+import { photoPath } from '../uploads/keys.ts';
 import type { RidePerson, RideRequest } from './schemas.ts';
 import { viewOf, type RequestFacts, type Role } from './view.ts';
 
@@ -45,6 +46,8 @@ interface Row {
   car_color: string | null;
   car_plate: string | null;
   car_state: string | null;
+  photo_key: string | null;
+  car_photo_key: string | null;
 }
 
 const date = (v: string | Date) => new Date(v);
@@ -55,6 +58,10 @@ const date = (v: string | Date) => new Date(v);
  * Exact start and end of a driver are never read: the route is `open_line`, which is cut at both ends.
  */
 async function rowsFor(db: Orm, mine: RideRow, acceptedOnly: boolean): Promise<Row[]> {
+  const blocked = sql`exists (
+    select 1 from blocks b2
+    where (b2.blocker_id = ${mine.userId}::uuid and b2.blocked_id = c.user_id)
+       or (b2.blocker_id = c.user_id and b2.blocked_id = ${mine.userId}::uuid))`;
   const result = await db.execute(sql`
     select rr.id as request_id, rr.status, rr.sent_by, rr.close_reason, rr.cancelled_by, rr.created_at,
       coalesce(rr.price_cents, o.price_cents) as price_cents, rr.pickup, rr."drop",
@@ -68,7 +75,10 @@ async function rowsFor(db: Orm, mine: RideRow, acceptedOnly: boolean): Promise<R
       exists (select 1 from ratings mine where mine.request_id = rr.id and mine.rater_id = ${mine.userId}::uuid) as answered,
       (select mine.stars from ratings mine where mine.request_id = rr.id and mine.rater_id = ${mine.userId}::uuid) as my_stars,
       st_asgeojson(c.open_line)::text as open_line,
-      v.model as car_model, v.color as car_color, v.plate as car_plate, v.state as car_state
+      v.model as car_model, v.color as car_color, v.plate as car_plate, v.state as car_state,
+      -- Blocking hides photos, even on a seat that is already confirmed.
+      case when ${blocked} then null else u.photo_key end as photo_key,
+      case when ${blocked} then null else v.photo_key end as car_photo_key
     from ride_requests rr
     join rides o on o.id = rr.offer_ride_id
     join rides s on s.id = rr.seek_ride_id
@@ -106,6 +116,7 @@ function matchOf(row: Row, mine: RideRow, now: Date) {
     lastName: row.last_name,
     company: row.company,
     role: row.role,
+    photoKey: row.photo_key,
     lastActiveAt: row.last_active_at ? date(row.last_active_at) : null,
     joinedAt: date(row.joined_at),
     verified: row.verified,
@@ -169,6 +180,7 @@ export async function peopleFor(db: Orm, mine: RideRow, now: Date): Promise<Ride
             color: row.car_color ?? '',
             plate: row.car_plate,
             state: row.car_state ?? '',
+            ...(row.car_photo_key ? { photoUrl: photoPath(row.car_photo_key) } : {}),
           },
         }
       : {}),

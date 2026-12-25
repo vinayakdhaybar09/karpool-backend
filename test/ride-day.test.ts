@@ -524,7 +524,14 @@ describe('clean-up', () => {
     const first = await s.job('clean-up');
     expect(first.codes).toBeGreaterThanOrEqual(1);
     const second = await s.job('clean-up');
-    expect(second).toEqual({ codes: 0, routeOptions: 0, sessions: 0, counters: 0, dailyRides: 0 });
+    expect(second).toEqual({
+      codes: 0,
+      routeOptions: 0,
+      sessions: 0,
+      counters: 0,
+      dailyRides: 0,
+      photos: 0,
+    });
     // Live data is untouched: the session and the account are still there.
     expect((await rita.as('GET', '/users/me')).status).toBe(200);
   });

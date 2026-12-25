@@ -53,7 +53,7 @@ export const vehicleSchema = z.object({
     'Choose a color.',
   ),
   insuranceUntil: z.union([z.iso.date(), z.literal('')]).optional(),
-  photoUri: z.string().max(2000).optional(),
+  photoUri: z.string().max(2000).optional().describe('The address given by POST /uploads'),
 });
 
 export const contactSchema = z.object({
