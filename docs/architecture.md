@@ -40,7 +40,7 @@ Expo app ──HTTPS──> Express 5 ──> module service ──> Drizzle ─
 | Interface | Local version (no account) | Real version | Phase |
 |---|---|---|---|
 | `SmsVerifier` | Code stored hashed and printed in the server log | Twilio Verify | 1 → 12 |
-| `Mailer` | Email printed in the server log | Resend | 2 → 12 |
+| `Mailer` | Email printed in the server log | Resend (`MAIL_PROVIDER=resend`), behind a guard with a daily cap and a pause switch | 2 → 12 |
 | `RoutingProvider` | Saved real road lines for the sample trips, a generated line elsewhere | OpenRouteService | 3 |
 | `PlacesProvider` | Fixed list of Bay Area places | OpenRouteService | 3 |
 | `PaymentProvider` | A page on the server with Pay and Decline buttons | Stripe Checkout (`PAYMENT_PROVIDER=stripe`, test key) | 8 → 11 |

@@ -67,7 +67,9 @@ import { healthRoutes } from './modules/health/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
 import { createUserService } from './modules/users/service.ts';
 import type { Mailer } from './providers/mail/index.ts';
+import { createGuardedMailer } from './providers/mail/guarded.ts';
 import { createLocalMailer } from './providers/mail/local.ts';
+import { createResendMailer } from './providers/mail/resend.ts';
 import type { PlacesProvider } from './providers/places/index.ts';
 import { createLocalPlaces } from './providers/places/local.ts';
 import { createOrsPlaces } from './providers/places/ors.ts';
@@ -89,6 +91,11 @@ export interface AppDependencies {
     | 'ORS_BASE_URL'
     | 'STORAGE_DIR'
     | 'PAYMENT_PROVIDER'
+    | 'MAIL_PROVIDER'
+    | 'RESEND_API_KEY'
+    | 'EMAIL_FROM'
+    | 'MAIL_DAILY_CAP'
+    | 'MAIL_PAUSED'
     | 'STRIPE_SECRET_KEY'
     | 'STRIPE_WEBHOOK_SECRET'
     | 'STRIPE_TAX'
@@ -263,7 +270,20 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
     repository: createCompanyRepository(db),
     users,
     codes: createCodeStore(db, config.JWT_SECRET, now),
-    mailer: dependencies.mailer ?? createLocalMailer(logger, config),
+    mailer:
+      dependencies.mailer ??
+      (config.MAIL_PROVIDER === 'resend'
+        ? createGuardedMailer({
+            mailer: createResendMailer({
+              apiKey: config.RESEND_API_KEY!,
+              from: config.EMAIL_FROM!,
+            }),
+            take: limiter.take,
+            dailyCap: config.MAIL_DAILY_CAP,
+            paused: config.MAIL_PAUSED,
+            logger,
+          })
+        : createLocalMailer(logger, config)),
     limiter,
     now,
     fixedCode: config.DEV_OTP_CODE,
