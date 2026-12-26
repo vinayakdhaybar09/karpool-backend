@@ -20,7 +20,7 @@ import { createCommuteService } from './modules/commutes/service.ts';
 import { placeRoutes } from './modules/places/routes.ts';
 import { createPlacesService } from './modules/places/service.ts';
 import { primeRoutes } from './modules/prime/routes.ts';
-import { paymentRoutes } from './modules/payments/routes.ts';
+import { paymentRoutes, paymentWebhookRoutes } from './modules/payments/routes.ts';
 import { createPaymentService, type PaymentService } from './modules/payments/service.ts';
 import { referralRoutes } from './modules/referrals/routes.ts';
 import { createReferralService } from './modules/referrals/service.ts';
@@ -30,6 +30,7 @@ import { uploadRoutes } from './modules/uploads/routes.ts';
 import { createUploadService, type UploadService } from './modules/uploads/service.ts';
 import type { PaymentProvider } from './providers/payments/index.ts';
 import { createLocalPayments, localPaymentRoutes } from './providers/payments/local.ts';
+import { createStripeFromConfig } from './providers/payments/stripe.ts';
 import { createPrimeService } from './modules/prime/service.ts';
 import { rideRoutes } from './modules/rides/routes.ts';
 import { createRideService } from './modules/rides/service.ts';
@@ -87,6 +88,10 @@ export interface AppDependencies {
     | 'ORS_API_KEY'
     | 'ORS_BASE_URL'
     | 'STORAGE_DIR'
+    | 'PAYMENT_PROVIDER'
+    | 'STRIPE_SECRET_KEY'
+    | 'STRIPE_WEBHOOK_SECRET'
+    | 'STRIPE_TAX'
   >;
   logger: Logger;
   db: Orm;
@@ -165,6 +170,19 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
   });
   if (localFiles)
     app.use(localFileRoutes(localFiles, (key, bytes) => uploadsNow().receive(key, bytes)));
+  // Stripe signs the exact bytes it sends, so its webhook also comes before the JSON reader.
+  // The local provider refuses production; a live Stripe key is refused outside it (config).
+  const paymentProvider =
+    dependencies.payments ??
+    (config.PAYMENT_PROVIDER === 'stripe'
+      ? createStripeFromConfig(config, now)
+      : createLocalPayments(config));
+  app.use(
+    paymentWebhookRoutes(paymentProvider, () => {
+      if (!late.payments) throw new Error('Payments are not ready yet.');
+      return late.payments;
+    }),
+  );
   // Helmet tells browsers to switch every request on a page to https. The dev server has no
   // https, so the test payment page's buttons would do nothing on a phone. Kept in production.
   app.use(
@@ -307,8 +325,14 @@ export function createApp(dependencies: AppDependencies): KarpoolApp {
       return late.payments.hasPurchased(userId);
     },
   });
-  const paymentProvider = dependencies.payments ?? createLocalPayments(config);
-  late.payments = createPaymentService({ db, prime, referrals, provider: paymentProvider, now });
+  late.payments = createPaymentService({
+    db,
+    prime,
+    referrals,
+    provider: paymentProvider,
+    now,
+    logger,
+  });
   app.use(paymentRoutes(late.payments, requireAuth));
   app.use(referralRoutes(referrals, requireAuth));
   if (paymentProvider.name === 'local') app.use(localPaymentRoutes(late.payments));

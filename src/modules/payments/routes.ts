@@ -1,7 +1,8 @@
-import { Router, type RequestHandler } from 'express';
+import express, { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { errorResponse, registry } from '../../http/openapi.ts';
 import { parse } from '../../http/validate.ts';
+import { SignatureError, type PaymentProvider } from '../../providers/payments/index.ts';
 import { signedInUser } from '../auth/require-auth.ts';
 import type { PaymentService } from './service.ts';
 
@@ -61,7 +62,9 @@ registry.registerPath({
   path: '/checkout/done',
   tags: ['Payments'],
   summary: 'A web page that says to go back to the app',
-  request: { query: z.object({ status: z.string().optional() }) },
+  request: {
+    query: z.object({ status: z.string().optional(), session_id: z.string().optional() }),
+  },
   responses: { 200: { description: 'HTML', content: { 'text/html': { schema: z.string() } } } },
 });
 
@@ -69,6 +72,14 @@ const MESSAGES: Record<string, [string, string]> = {
   paid: ['Payment received', 'Thank you. Go back to the Karpool app: your Prime is on.'],
   declined: ['Payment declined', 'Nothing was charged. Go back to the Karpool app to try again.'],
   closed: ['This checkout is closed', 'Go back to the Karpool app and start the purchase again.'],
+  processing: [
+    'Confirming your payment',
+    'This can take a few minutes. Go back to the Karpool app: your Prime turns on by itself.',
+  ],
+  problem: [
+    'We could not confirm this payment',
+    'If you were charged, contact support from the Karpool app and we will fix it.',
+  ],
 };
 
 export function paymentRoutes(payments: PaymentService, requireAuth: RequestHandler): Router {
@@ -87,13 +98,52 @@ export function paymentRoutes(payments: PaymentService, requireAuth: RequestHand
     res.json(await payments.transactions(me(res)));
   });
   // Where a provider sends the person afterwards. Says nothing about whose payment it was.
-  router.get('/checkout/done', (req, res) => {
-    const [title, text] = MESSAGES[String(req.query.status)] ?? MESSAGES.closed!;
+  router.get('/checkout/done', async (req, res) => {
+    // Coming back from Stripe: ask Stripe what happened, so the page tells the truth even
+    // before the webhook arrives. Without a session id the page just reads the status.
+    const sessionId = typeof req.query.session_id === 'string' ? req.query.session_id : undefined;
+    const status = sessionId ? await payments.confirm(sessionId) : String(req.query.status);
+    const [title, text] = MESSAGES[status] ?? MESSAGES.closed!;
     res
       .type('html')
       .send(
         `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>body{font-family:-apple-system,system-ui,sans-serif;padding:32px;text-align:center;color:#17171a}p{color:#55555c}</style></head><body><h1>${title}</h1><p>${text}</p></body></html>`,
       );
   });
+  return router;
+}
+
+/**
+ * Where a provider sends its messages. Mounted before the JSON reader, because the signature is
+ * worked out from the exact bytes. Only the webhook, never the app, can say a payment was paid.
+ */
+export function paymentWebhookRoutes(
+  provider: PaymentProvider,
+  payments: () => PaymentService,
+): Router {
+  const router = Router();
+  const read = provider.webhook;
+  if (!read) return router;
+  router.post(
+    `/webhooks/${provider.name}`,
+    express.raw({ type: '*/*', limit: '1mb' }),
+    async (req, res) => {
+      let message;
+      try {
+        const signature = req.get(read.header);
+        message = read.read(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), signature);
+      } catch (error) {
+        if (error instanceof SignatureError) {
+          res.status(400).json({ status: 400, message: 'The signature could not be checked.' });
+          return;
+        }
+        // A message that is signed correctly but not readable: refuse it, do not retry forever.
+        res.status(400).json({ status: 400, message: 'The message could not be read.' });
+        return;
+      }
+      await payments().webhook(message);
+      res.json({ received: true });
+    },
+  );
   return router;
 }

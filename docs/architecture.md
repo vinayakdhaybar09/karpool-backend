@@ -43,7 +43,7 @@ Expo app ──HTTPS──> Express 5 ──> module service ──> Drizzle ─
 | `Mailer` | Email printed in the server log | Resend | 2 → 12 |
 | `RoutingProvider` | Saved real road lines for the sample trips, a generated line elsewhere | OpenRouteService | 3 |
 | `PlacesProvider` | Fixed list of Bay Area places | OpenRouteService | 3 |
-| `PaymentProvider` | A page on the server with Pay and Decline buttons | Stripe Checkout | 8 → 11 |
+| `PaymentProvider` | A page on the server with Pay and Decline buttons | Stripe Checkout (`PAYMENT_PROVIDER=stripe`, test key) | 8 → 11 |
 | `FileStore` | Files on disk | AWS S3 | 9 → 10 |
 | `PushSender` | Logs the push | Expo Push | 5 → 13 |
 
@@ -76,7 +76,8 @@ All ids are UUIDs. All tables have `created_at`; changing ones have `updated_at`
 | `conversations`, `conversation_members`, `messages` | Unique pair of users; `last_read_at`; `client_id` | 7 |
 | `payments`, `referral_codes`, `referrals`, `referral_rewards` | See section 7 | 8 |
 | `uploads` | `user_id`, `key`, `kind`, `status` | 9 |
-| `payment_customers`, `webhook_events` | Stripe ids; `event_id` (unique) | 11 |
+| `payment_customers` | `(user_id, provider)` primary key, the provider's customer id | 11 |
+| `webhook_events` | The provider's message id (primary key), type, status `received`, `processed`, `ignored` or `rejected` | 11 |
 | `push_tokens` | Expo token per device | 13 |
 
 Notes:
@@ -148,6 +149,8 @@ Three questions are kept apart:
 **Purchase flow.** `POST /subscriptions/checkout` returns a web address, and the app opens it in the browser. The payment provider tells the server when it is paid, and only then does Prime start. Meanwhile the app asks `GET /subscriptions/me` every 5 seconds and finishes when `endsAt` changes. The local provider uses a page on the server in the same way, so the app needs no special case.
 
 **How it is built (Phase 8).** `PaymentProvider` (`src/providers/payments`) has one method, `createCheckout`; results come back through `payments.report({ ref, outcome, amountCents })`, the same call a Stripe webhook will make. The local provider serves `/dev/pay/<ref>` (Pay and Decline) and refuses to exist in production. A payment row is `pending`, `paid`, `declined` or `void`; one pending per person (unique index), and a new checkout voids the old. `report` locks the payment row, checks the amount, marks it paid and calls `prime.grant(…, tx)` in one transaction; the daily rides are posted after it commits. Referral rewards are `free-<weeks>` plans that are not for sale, so a subscription made only of rewards still fits the contract. Referrals count on the friend's first paid purchase, under a per-referrer advisory lock.
+
+**Stripe (Phase 11).** `PAYMENT_PROVIDER=stripe` switches `src/providers/payments/stripe.ts` on; the interface gained `createCustomer`, `verify(ref)` and `webhook.read(raw, signature)`. Nothing outside the payments module changed. Two paths end in the same `report` call: (1) the person returns to `/checkout/done?session_id=…`, and `confirm` asks Stripe; (2) Stripe posts to `POST /webhooks/stripe`, mounted before the JSON reader because the signature covers the exact bytes. Both are safe to repeat and to run at the same moment, because `report` locks the payment row. The amount Stripe took before tax must equal our price, or nothing is granted. Refund and dispute messages are only logged (Q14). A live key is refused outside production, and the local provider is refused in production (`config.ts`, `local.ts`).
 
 Seat fares are never stored as payments. `price_cents` on a request is information for the two people.
 
