@@ -31,6 +31,18 @@ const schema = z
       .transform((v) => v === 'true'),
     /** Where the local file store keeps photos. Never used in production (Phase 10 adds S3). */
     STORAGE_DIR: z.string().trim().min(1).default('./storage'),
+    /** `local` prints emails in the log. `resend` sends them (needs RESEND_API_KEY and EMAIL_FROM). */
+    MAIL_PROVIDER: z.enum(['local', 'resend']).default('local'),
+    RESEND_API_KEY: z.string().trim().min(1).optional(),
+    /** `Karpool <onboarding@resend.dev>` until our own domain is verified in Resend. */
+    EMAIL_FROM: z.string().trim().min(3).max(200).optional(),
+    /** Most emails sent in a day, all people together. Resend's free plan allows 100. */
+    MAIL_DAILY_CAP: z.coerce.number().int().min(1).max(100_000).default(90),
+    /** A switch to stop all sending at once, without a deploy. */
+    MAIL_PAUSED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     /** `local` is a test page on this server with no money. `stripe` opens Stripe Checkout. */
     PAYMENT_PROVIDER: z.enum(['local', 'stripe']).default('local'),
     /** Test keys start `sk_test_`. A live key is refused outside production. */
@@ -48,6 +60,17 @@ const schema = z
       .default('1.0.0'),
   })
   .superRefine((config, ctx) => {
+    if (config.MAIL_PROVIDER === 'resend') {
+      for (const name of ['RESEND_API_KEY', 'EMAIL_FROM'] as const) {
+        if (!config[name]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'is needed when MAIL_PROVIDER=resend',
+          });
+        }
+      }
+    }
     if (config.PAYMENT_PROVIDER === 'stripe' && !config.STRIPE_SECRET_KEY) {
       ctx.addIssue({
         code: 'custom',

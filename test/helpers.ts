@@ -14,6 +14,9 @@ export const testConfig: AppDependencies['config'] = {
   ORS_BASE_URL: 'https://api.heigit.org',
   STORAGE_DIR: './storage-test',
   PAYMENT_PROVIDER: 'local',
+  MAIL_PROVIDER: 'local',
+  MAIL_DAILY_CAP: 90,
+  MAIL_PAUSED: false,
   STRIPE_TAX: false,
 };
 

@@ -16,7 +16,8 @@
 | 9 | [Photos on local storage](#phase-9-photos-on-local-storage) | No | Done |
 | 10 | [Cloud: Neon, Render, S3](#phase-10-cloud) (step 4, after testing) | Yes: free, except AWS (card) | Not started |
 | 11 | [Stripe for Prime](#phase-11-stripe-for-prime) (step 1) | Yes: free in test mode | Built, waiting for the owner's test |
-| 12 | [Real email and SMS](#phase-12-real-email-and-sms) | Yes: a domain and paid Twilio | Not started |
+| 12 | [Real email (Resend)](#phase-12-real-email-resend-real-sms-twilio-is-phase-12b) (step 2) | Yes: Resend (free); a domain before launch | Built, waiting for the owner's test |
+| 12b | [Real SMS (Twilio)](#phase-12b-real-sms-twilio) | Yes: Twilio, and a US phone to test | Not started |
 | 13 | [Native build and push](#phase-13-native-build-and-push) | Yes: Expo, Firebase, Google Maps, paid Apple | Not started |
 | 14 | [Launch readiness](#phase-14-launch-readiness) | Yes: the stores | Not started |
 
@@ -27,7 +28,7 @@ Phases 0 to 9 give a complete app on your own computer, with no account beyond G
 | Step | What | Notes |
 |---|---|---|
 | 1 | Phase 11: Stripe for Prime | Test mode. Webhooks reach the Mac through the Stripe command-line tool, so Phase 10 is not needed |
-| 2 | Phase 12: email and SMS code | Built and tested with the stand-ins. Real sending starts when the Twilio and Resend keys exist |
+| 2 | Phase 12: real email (Resend). SMS (Twilio) is Phase 12b, later | Email only for now; SMS codes stay in the server log |
 | 3 | Testing and fixes | A full test pass of the app and server. **Sentry is added here** (moved from Phase 13) |
 | 4 | Phase 10: hosting and S3 | Render, Neon, UptimeRobot, and S3 once the co-founder has set it up (see [s3-setup.md](s3-setup.md)). Photos on a hosted server are lost on restart until S3 exists |
 | 5 | Phase 13: native build and push | Needs the hosted address from step 4 |
@@ -864,47 +865,40 @@ steps, including how to run the Stripe command-line tool, and wait.
 
 ---
 
-## Phase 12: Real email and SMS
+## Phase 12: Real email (Resend). Real SMS (Twilio) is Phase 12b
 
-**Goal.** Codes reach real phones and inboxes.
+**Goal.** The work-email code reaches a real inbox. (Owner decision 2026-12-26: Twilio waits, see Phase 12b.)
 
-**Prerequisites.** A **domain**, **Resend** with that domain verified, and a paid **Twilio** account with a Verify service set to 4 digits. A trial account works for your own number.
+**Prerequisites.** **Resend** with a sending key. A **domain** verified in Resend is needed before anyone but the owner can receive email. Until then `EMAIL_FROM=Karpool <onboarding@resend.dev>`, which delivers only to the address the Resend account was made with.
 
 **Database.** None.
 
 **Endpoints.** None new.
 
-**App changes.** None expected. Check that the SMS code fills in by itself.
+**App changes.** None. Only the work-email code is emailed.
+
+**Built.** A Resend mailer through its web API (no package): 10-second timeout, up to two retries on network errors, 429 and 5xx, one idempotency key per email. A guard in front of it: `MAIL_DAILY_CAP` (default 90) and `MAIL_PAUSED`. A failure is a 502 with a plain message. `MAIL_PROVIDER=local` (the default) still needs no account. See A47 to A50.
 
 **How to test**
-1. Sign in with a real US number.
-2. Verify a real work email, and check that it is not in spam.
+1. Set `MAIL_PROVIDER=resend` (with `RESEND_API_KEY` and `EMAIL_FROM`) in `.env`, restart the backend.
+2. In the app, verify a work email using the address your Resend account was made with. The email arrives, not in spam, and the code works.
 3. Ask for codes repeatedly: the limit stops you.
+4. Set `MAIL_PAUSED=true`, restart: no email, and the app shows a plain message.
+5. Set `MAIL_PROVIDER=local`, restart: back to codes in the log.
 
 **Done when**
 - Local development still needs no account.
-- Daily limits and Twilio's fraud protection are on, so fake sign-ups cannot run up a bill.
+- A flood of requests cannot send more than the daily cap.
 
-**Prompt**
+## Phase 12b: Real SMS (Twilio)
 
-```text
-Start Phase 12 (Real email and SMS) of the Karpool backend.
+**Goal.** Sign-in codes reach real phones. Not started: waits for a Twilio account and a US phone for testing.
 
-Read AGENTS.md, docs/architecture.md sections 2 and 4, docs/accounts.md, and Phase 12 in docs/plan.md. Read the
-current Twilio Verify and Resend docs. Confirm the keys are in .env without printing them.
+**Prerequisites.** A **Twilio** account with a Verify service set to 4 digits. A trial account texts only numbers you have verified.
 
-Build:
-- A Twilio Verify version of SmsVerifier. Twilio keeps the code, so verification_codes is used only for email.
-  Map its errors to our messages, and keep our own limits in front of it.
-- A Resend version of Mailer, sent through a job with retries. The only email is the work code.
-- A daily cap on SMS, and a kill switch. Allow only US numbers.
-- Tell me which Twilio settings to change for fraud protection and US-only sending.
+**Build.** A Twilio Verify version of `SmsVerifier` (Twilio keeps the code, so `verification_codes` is used only for email); map its errors to our messages and keep our limits in front of it; a daily cap on SMS and a kill switch; US numbers only; tell the owner which Twilio settings to change for fraud protection and US-only sending. Emergency texts are sent by the person's own phone, so none are built.
 
-Do not send anything to a real number or address until I give you one to use. Emergency texts are sent by the
-person's own phone, so do not build any. Do not commit until I say so. Finish with test steps and wait.
-```
-
----
+**Done when.** Daily limits and Twilio's fraud protection are on, so fake sign-ups cannot run up a bill.
 
 ## Phase 13: Native build and push
 

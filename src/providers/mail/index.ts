@@ -4,7 +4,7 @@ export interface Mail {
   text: string;
 }
 
-/** The real version (Resend) arrives in Phase 12. */
+/** Resend sends for real; the local version only prints in the log. */
 export interface Mailer {
   send(mail: Mail): Promise<void>;
 }
