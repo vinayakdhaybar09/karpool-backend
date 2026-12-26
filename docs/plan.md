@@ -14,13 +14,24 @@
 | 7 | [Chat](#phase-7-chat) | No | Done |
 | 8 | [Buying Prime and referrals, with test payments](#phase-8-buying-prime-and-referrals) | No | Done |
 | 9 | [Photos on local storage](#phase-9-photos-on-local-storage) | No | Done |
-| 10 | [Cloud: Neon, Render, S3, Sentry](#phase-10-cloud) | Yes: free, except AWS (card) and paid Render | Not started |
-| 11 | [Stripe for Prime](#phase-11-stripe-for-prime) | Yes: free in test mode | Not started |
+| 10 | [Cloud: Neon, Render, S3](#phase-10-cloud) (step 4, after testing) | Yes: free, except AWS (card) | Not started |
+| 11 | [Stripe for Prime](#phase-11-stripe-for-prime) (step 1) | Yes: free in test mode | Built, waiting for the owner's test |
 | 12 | [Real email and SMS](#phase-12-real-email-and-sms) | Yes: a domain and paid Twilio | Not started |
 | 13 | [Native build and push](#phase-13-native-build-and-push) | Yes: Expo, Firebase, Google Maps, paid Apple | Not started |
 | 14 | [Launch readiness](#phase-14-launch-readiness) | Yes: the stores | Not started |
 
-Phases 0 to 9 give a complete app on your own computer, with no account beyond GitHub. Phases 10 to 13 each replace local stand-ins with real services. They do not depend on one another, with one exception: Stripe webhooks outside your computer need Phase 10.
+Phases 0 to 9 give a complete app on your own computer, with no account beyond GitHub. Phases 10 to 13 each replace local stand-ins with real services.
+
+**Build order (owner decision, 2026-12-26).** Phase numbers stay, but the order changes. Hosting waits until the development that can be done on the owner's Mac is finished and tested, so the co-founder's keys arrive in the meantime.
+
+| Step | What | Notes |
+|---|---|---|
+| 1 | Phase 11: Stripe for Prime | Test mode. Webhooks reach the Mac through the Stripe command-line tool, so Phase 10 is not needed |
+| 2 | Phase 12: email and SMS code | Built and tested with the stand-ins. Real sending starts when the Twilio and Resend keys exist |
+| 3 | Testing and fixes | A full test pass of the app and server. **Sentry is added here** (moved from Phase 13) |
+| 4 | Phase 10: hosting and S3 | Render, Neon, UptimeRobot, and S3 once the co-founder has set it up (see [s3-setup.md](s3-setup.md)). Photos on a hosted server are lost on restart until S3 exists |
+| 5 | Phase 13: native build and push | Needs the hosted address from step 4 |
+| 6 | Phase 14: launch readiness | |
 
 Background: [what the app does](frontend-analysis.md), [design](architecture.md), [decisions and questions](decisions.md), [accounts](accounts.md).
 
@@ -750,7 +761,7 @@ Finish with test steps and wait.
 
 **Goal.** The server runs in the US on the internet, so phones work away from your Wi-Fi.
 
-**Prerequisites.** Accounts: GitHub (repository pushed), **Neon** (PostgreSQL 18, US), **Render**, **AWS** (card), **Sentry**. See [accounts.md](accounts.md).
+**Prerequisites.** Accounts: GitHub (repository pushed), **Neon** (PostgreSQL 18, US), **Render** (free plan, kept awake by UptimeRobot pinging `/health` every 5 minutes), **AWS** (S3 set up by the co-founder, see [s3-setup.md](s3-setup.md)). See [accounts.md](accounts.md). Until the MVP, free plans are used wherever possible; production-level plans (a separate Neon production project, paid Render) come at launch. **Sentry moved to Phase 13**, before real testing starts.
 
 **Database.** The same migrations, on a Neon production database, separate from development and tests. No new tables.
 
@@ -761,8 +772,7 @@ Finish with test steps and wait.
 **How to test**
 1. Open `https://…/ready` on mobile data.
 2. Run the sign-in, ride, photo and chat checks again against the hosted server.
-3. Cause a test error and find it in Sentry, with no personal data.
-4. Restore a Neon backup into a branch.
+3. Restore a Neon backup into a branch.
 
 **Done when**
 - A merge to `main` deploys after CI passes, with migrations run first.
@@ -771,7 +781,7 @@ Finish with test steps and wait.
 
 **Note.** Behind Render's proxy, Express must be told to trust it, or the per-address sign-in limits count everyone as one address. The code is printed only in development, so staging needs `DEV_OTP_CODE` until Phase 12.
 
-**Note.** Until Phase 12 there is no real SMS, so the hosted server is a private test environment. The log-only providers are refused in production, so it runs as `staging`, for listed test numbers only.
+**Note.** Until Phase 12 there is no real SMS, so the hosted server is a private test environment. The log-only providers are refused in production, so it runs as `staging`. There is no list of allowed phone numbers: the owner decided on 2026-12-25 that it is not needed for a development server with test data only. Do not share the address, and add a list before real people use it.
 
 **Prompt**
 
@@ -779,15 +789,14 @@ Finish with test steps and wait.
 Start Phase 10 (Cloud) of the Karpool backend.
 
 Read AGENTS.md, docs/architecture.md sections 1, 2, 9 and 11, docs/accounts.md, and Phase 10 in docs/plan.md. Read the
-current Neon, Render, AWS S3 and Sentry docs. List the accounts and environment variables you need and wait until I
+current Neon, Render and AWS S3 docs. List the accounts and environment variables you need and wait until I
 confirm they are in .env or the Render dashboard. Never ask me to paste a secret in chat.
 
 Build:
 - Separate pooled and direct database addresses: pooled for the API, direct for migrations and pg-boss.
 - The S3 FileStore with presigned uploads, a private bucket and the smallest possible permissions.
-- Sentry for errors in requests and jobs, with personal data removed.
 - render.yaml: US region, health check, migrations before release, clean shutdown for sockets and jobs.
-- A "staging" environment where log-only SMS and email and the test payment page work only for phone numbers on a list.
+- A "staging" environment where the log-only SMS and email and the test payment page work (no phone-number list; the owner decided it is not needed).
 - A short docs/operations.md: deploy, roll back, read logs, restore a backup, replace a secret, change access rules.
 
 Tell me exactly what to click in each dashboard. Do not create paid resources or deploy until I agree. Tell me the
@@ -800,25 +809,31 @@ expected monthly cost first. Finish with test steps and wait.
 
 **Goal.** Real Prime purchases, with real sales tax, in test mode first.
 
-**Prerequisites.** Phase 8. A **Stripe** account (test mode is free). Phase 10 for webhooks outside your Mac.
+**Prerequisites.** Phase 8. A **Stripe** account (test mode is free). The Stripe command-line tool on your Mac forwards webhooks to the local server, so Phase 10 is not needed (owner decision 2026-12-26: Phase 11 comes before hosting). The real webhook secret from a hosted address is created when Phase 10 is done.
 
-**Database.** `payment_customers`, `webhook_events`.
+**Database.** `payment_customers`, `webhook_events` (migration 0011).
 
 **Endpoints**
 
 | Method and path | Notes |
 |---|---|
 | `POST /subscriptions/checkout` | Now returns a Stripe Checkout page |
-| `POST /webhooks/stripe` | **New.** The only thing that grants paid Prime |
+| `GET /checkout/done?session_id=…` | Asks Stripe, then shows the real result (and grants Prime if paid) |
+| `POST /webhooks/stripe` | **New.** Signed messages from Stripe. Not in the app's contract |
 
-**App changes.** None expected. The app already opens the address and waits.
+**App changes.** None. The app already opens the address and waits.
+
+**Decided while building (owner, 2026-12-26).** No Stripe command-line tool and no `stripe` package: the provider calls Stripe's web API directly, the return page confirms payments, and the webhook is tested with signed fake messages (A42 to A46). A real Stripe-to-server webhook is tested in Phase 10.
 
 **How to test**
-1. Pay with Stripe's test cards: success, declined, and extra bank check.
-2. Close the browser halfway: no Prime, and you can try again.
+1. Set `PAYMENT_PROVIDER=stripe` in `.env` and restart the backend.
+2. Pay with Stripe's test cards: `4242 4242 4242 4242` (success), `4000 0000 0000 9995` (declined), `4000 0025 0000 3155` (extra bank check). Any future date, any 3 digits, any ZIP.
+3. Close the browser halfway: no Prime, and you can try again.
+4. With tax on (`STRIPE_TAX=true`, after the dashboard address is saved): a California address adds tax, an Oregon address does not.
 
 **Done when**
-- The same webhook sent twice, or out of order, grants Prime once.
+- The same webhook sent twice, or out of order, grants Prime once (tests pass).
+- The return page grants Prime without a webhook.
 - Tax differs between a state that taxes the plan and one that does not.
 
 **Prompt**
@@ -900,6 +915,8 @@ person's own phone, so do not build any. Do not commit until I say so. Finish wi
 **Why so late.** On Android, push does not work in Expo Go since SDK 53 and needs a development build. iPhone push needs a paid Apple account.
 
 **Database.** `push_tokens`.
+
+**Also in this phase: Sentry** (moved from Phase 10), before real testing starts. Errors in requests and jobs, with personal data removed; free Developer plan; `SENTRY_DSN`. Test: cause an error and find it in Sentry with no personal data.
 
 **Endpoints.** `POST /push-tokens`, `DELETE /push-tokens/{id}` (K11).
 

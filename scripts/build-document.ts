@@ -13,6 +13,8 @@ export function loadDocument() {
       MIN_APP_VERSION: '1.0.0',
       ORS_BASE_URL: 'https://api.heigit.org',
       STORAGE_DIR: './storage',
+      PAYMENT_PROVIDER: 'local',
+      STRIPE_TAX: false,
     },
     logger: createLogger('silent'),
     db: createDatabase('postgres://unused@127.0.0.1:1/unused').orm,

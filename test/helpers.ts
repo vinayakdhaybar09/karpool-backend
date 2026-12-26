@@ -13,6 +13,8 @@ export const testConfig: AppDependencies['config'] = {
   MIN_APP_VERSION: '1.0.0',
   ORS_BASE_URL: 'https://api.heigit.org',
   STORAGE_DIR: './storage-test',
+  PAYMENT_PROVIDER: 'local',
+  STRIPE_TAX: false,
 };
 
 let database: ReturnType<typeof createDatabase> | undefined;
@@ -24,7 +26,7 @@ export function testDatabase() {
 
 export async function emptyTables(db: Orm) {
   await db.execute(
-    sql`truncate users, sessions, verification_codes, rate_limits, companies, company_domains, rides, route_options, entitlements cascade`,
+    sql`truncate users, sessions, verification_codes, rate_limits, companies, company_domains, rides, route_options, entitlements, webhook_events cascade`,
   );
 }
 

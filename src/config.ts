@@ -31,12 +31,39 @@ const schema = z
       .transform((v) => v === 'true'),
     /** Where the local file store keeps photos. Never used in production (Phase 10 adds S3). */
     STORAGE_DIR: z.string().trim().min(1).default('./storage'),
+    /** `local` is a test page on this server with no money. `stripe` opens Stripe Checkout. */
+    PAYMENT_PROVIDER: z.enum(['local', 'stripe']).default('local'),
+    /** Test keys start `sk_test_`. A live key is refused outside production. */
+    STRIPE_SECRET_KEY: z.string().trim().min(1).optional(),
+    /** From the webhook in the Stripe dashboard (`whsec_...`). Without it, only the return page confirms a payment. */
+    STRIPE_WEBHOOK_SECRET: z.string().trim().min(1).optional(),
+    /** Ask Stripe Tax to add sales tax. Needs Stripe Tax set up in the dashboard. */
+    STRIPE_TAX: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     MIN_APP_VERSION: z
       .string()
       .regex(/^\d+\.\d+\.\d+$/, 'must look like 1.0.0')
       .default('1.0.0'),
   })
   .superRefine((config, ctx) => {
+    if (config.PAYMENT_PROVIDER === 'stripe' && !config.STRIPE_SECRET_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STRIPE_SECRET_KEY'],
+        message: 'is needed when PAYMENT_PROVIDER=stripe',
+      });
+    }
+    if (config.STRIPE_SECRET_KEY && /^(sk|rk)_live_/.test(config.STRIPE_SECRET_KEY)) {
+      if (config.NODE_ENV !== 'production') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['STRIPE_SECRET_KEY'],
+          message: 'is a live key, which is allowed only in production',
+        });
+      }
+    }
     if (config.NODE_ENV === 'production' && config.DEV_OTP_CODE) {
       ctx.addIssue({
         code: 'custom',

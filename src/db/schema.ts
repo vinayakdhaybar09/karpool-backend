@@ -316,6 +316,36 @@ export const payments = pgTable(
   ],
 );
 
+/**
+ * The payment provider's record of a person, so a later purchase reuses it. Holds an id only:
+ * the provider asks for the person's name and address itself.
+ */
+export const paymentCustomers = pgTable(
+  'payment_customers',
+  {
+    userId: owner(),
+    provider: text('provider').notNull(),
+    customerId: text('customer_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.provider] })],
+);
+
+/**
+ * Every message a payment provider's webhook sent, by the provider's own id, so the same message
+ * sent twice is answered but done once. `rejected`: it named a payment we could not accept.
+ */
+export const webhookEvents = pgTable('webhook_events', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull(),
+  type: text('type').notNull(),
+  status: text('status', { enum: ['received', 'processed', 'ignored', 'rejected'] })
+    .notNull()
+    .default('received'),
+  createdAt: createdAt(),
+  processedAt: at('processed_at'),
+});
+
 /** The code a person shares. Made the first time it is needed. */
 export const referralCodes = pgTable('referral_codes', {
   userId: uuid('user_id')
